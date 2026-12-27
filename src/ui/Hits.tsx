@@ -138,7 +138,7 @@ export function Hits() {
             <button
               type="button"
               class="button large"
-              title="Make a kit (K)"
+              title="Make a kit (B)"
               onClick={() => studio.kit.make('kit')}
             >
               Make a kit

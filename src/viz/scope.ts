@@ -188,7 +188,7 @@ export async function createScope(
     const showWave = !showTable && !showLoop;
     const loopPhase = showLoop && !reducedMotion ? getLoopPhase() : 0;
     const sounding = showWave && !reducedMotion && getPhase() > 0;
-    if (sounding) dot = (dot + (dt / 1000) * DOT_CYCLES_PER_SECOND) % 1;
+    if (sounding) dot = (dot + (dt / 1000) * DOT_CYCLES_PER_SECOND) % 2;
 
     const urgent = dirty || resized || (showWave && waveStale);
     const playheadMoved =

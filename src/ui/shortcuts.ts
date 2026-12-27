@@ -61,7 +61,7 @@ export function installShortcuts(studio: Studio, openSave: () => void): () => vo
     } else if (key === 'v') {
       if (hits) studio.kit.make('more');
       else studio.variations.make();
-    } else if (key === 'k' && hits) {
+    } else if (key === 'b' && hits) {
       studio.kit.make('kit');
     } else if (key === 'm') {
       studio.setMode(studio.mode() === 'instant' ? 'deep' : 'instant');
