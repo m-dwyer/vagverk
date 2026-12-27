@@ -4,6 +4,7 @@ import { createStudio, StudioContext } from './state/studio.ts';
 import { Deep } from './ui/Deep.tsx';
 import { Display } from './ui/Display.tsx';
 import { ExportPanel } from './ui/ExportPanel.tsx';
+import { Footer } from './ui/Footer.tsx';
 import { FxFit } from './ui/FxFit.tsx';
 import { Header } from './ui/Header.tsx';
 import { Hits } from './ui/Hits.tsx';
@@ -77,6 +78,7 @@ export function App() {
           <Hits />
         </Show>
         <Notice />
+        <Footer />
         <Transport />
       </main>
       <PresetsDialog open={presetsOpen()} onClose={() => setPresetsOpen(false)} />

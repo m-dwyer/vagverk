@@ -637,6 +637,16 @@ p {
   font-size: 0.875rem;
 }
 
+.footer {
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+.footer a {
+  color: var(--text);
+  text-decoration: underline;
+}
+
 /* Export */
 
 .file-name {

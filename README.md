@@ -2,6 +2,8 @@
 
 A browser app for making sounds for the Elektron Digitakt II and Tonverk: single-cycle waves, wavetables, stereo loops, chords and drum hits, exported as WAV files that are in tune and ready to load.
 
+**[Open Vågverk in your browser](https://m-dwyer.github.io/vagverk/)**
+
 Everything runs in the browser. There is no server, and audio you import never leaves your computer.
 
 ## Getting started
@@ -118,6 +120,9 @@ The formats follow the Digitakt II (OS 1.17) and Tonverk (OS 1.5.2) manuals, but
 - `mise run check`: lint, types and tests
 - `mise run build`: production build in `dist/`
 - `mise run hardware-test`: the hardware test files
+- `mise run e2e`: browser tests, after `mise run e2e-setup` once
+
+Every push to main is checked and published to GitHub Pages.
 
 `CLAUDE.md` describes the code layout and rules.
 
