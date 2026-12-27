@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { makeRecipe } from '../src/model/recipe.ts';
+import type { UserPreset } from '../src/state/presets.ts';
+import {
+  loadPresets,
+  mergePresets,
+  PRESETS_KEY,
+  parsePresets,
+  parseTags,
+  savePresets,
+  serialisePresets,
+} from '../src/state/presets.ts';
+
+function preset(id: string, name = `Preset ${id}`): UserPreset {
+  return {
+    id,
+    name,
+    tags: ['dark'],
+    favourite: false,
+    createdAt: 1000,
+    style: 'acid',
+    recipe: makeRecipe({ source: 'pulse', params: { drive: 0.3 } }),
+  };
+}
+
+describe('presets', () => {
+  it('round trips through serialise and parse', () => {
+    const presets = [preset('a'), preset('b')];
+    expect(parsePresets(serialisePresets(presets))).toEqual(presets);
+  });
+
+  it('saves and loads through a store', () => {
+    const data = new Map<string, string>();
+    const store = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+    };
+    expect(loadPresets(store)).toEqual([]);
+    expect(savePresets(store, [preset('a')])).toBe(true);
+    expect(data.has(PRESETS_KEY)).toBe(true);
+    expect(loadPresets(store)).toEqual([preset('a')]);
+  });
+
+  it('returns nothing for bad JSON or wrong shapes', () => {
+    for (const json of [
+      '{',
+      'null',
+      '[]',
+      '3',
+      '{}',
+      '{"app":"vagverk","version":1,"presets":{}}',
+    ]) {
+      expect(parsePresets(json), json).toEqual([]);
+    }
+  });
+
+  it('skips an invalid entry and keeps the valid ones', () => {
+    const json = JSON.stringify({
+      app: 'vagverk',
+      version: 1,
+      presets: [preset('a'), { ...preset('x'), recipe: null }, preset('b')],
+    });
+    expect(parsePresets(json).map((p) => p.id)).toEqual(['a', 'b']);
+  });
+
+  it('merges by id with new presets first', () => {
+    const merged = mergePresets([preset('a'), preset('b')], [preset('b', 'Renamed'), preset('c')]);
+    expect(merged.map((p) => p.id)).toEqual(['c', 'a', 'b']);
+    expect(merged[2]?.name).toBe('Renamed');
+  });
+
+  it('parses tags', () => {
+    expect(parseTags(' Dark, acid,,DARK , ')).toEqual(['dark', 'acid']);
+    expect(parseTags('a,b,c,d,e,f,g,h,i,j')).toHaveLength(8);
+  });
+
+  it('reports a failed save', () => {
+    const store = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    expect(savePresets(store, [preset('a')])).toBe(false);
+  });
+
+  it('cuts long names and rejects blank ones', () => {
+    const parsed = parsePresets(
+      serialisePresets([preset('long', 'n'.repeat(80)), preset('blank', '   ')]),
+    );
+    expect(parsed.map((p) => p.id)).toEqual(['long']);
+    expect(parsed[0]?.name).toHaveLength(60);
+  });
+});

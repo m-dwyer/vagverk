@@ -1,0 +1,62 @@
+import { createSignal, onSettled } from 'solid-js';
+import type { KeyValueStore } from './state/presets.ts';
+import { createStudio, StudioContext } from './state/studio.ts';
+import { Display } from './ui/Display.tsx';
+import { ExportPanel } from './ui/ExportPanel.tsx';
+import { Header } from './ui/Header.tsx';
+import { Macros } from './ui/Macros.tsx';
+import { Notice } from './ui/Notice.tsx';
+import { Pitch } from './ui/Pitch.tsx';
+import { PresetsDialog } from './ui/PresetsDialog.tsx';
+import { Randomise } from './ui/Randomise.tsx';
+import { SaveDialog } from './ui/SaveDialog.tsx';
+import { Sources } from './ui/Sources.tsx';
+import { Styles } from './ui/Styles.tsx';
+import { installShortcuts } from './ui/shortcuts.ts';
+import { Transport } from './ui/Transport.tsx';
+
+function browserStorage(): KeyValueStore {
+  try {
+    return window.localStorage;
+  } catch {
+    return {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('Storage is unavailable');
+      },
+    };
+  }
+}
+
+export function App() {
+  const studio = createStudio(browserStorage());
+  const [presetsOpen, setPresetsOpen] = createSignal(false);
+  const [saveOpen, setSaveOpen] = createSignal(false);
+
+  onSettled(() => installShortcuts(studio, () => setSaveOpen(true)));
+
+  return (
+    <StudioContext value={studio}>
+      <main class="app">
+        <Header onPresets={() => setPresetsOpen(true)} onSave={() => setSaveOpen(true)} />
+        <Display />
+        <Styles />
+        <div class="columns">
+          <div class="column">
+            <Macros />
+            <Randomise />
+            <Sources />
+          </div>
+          <div class="column">
+            <Pitch />
+            <ExportPanel />
+          </div>
+        </div>
+        <Notice />
+        <Transport />
+      </main>
+      <PresetsDialog open={presetsOpen()} onClose={() => setPresetsOpen(false)} />
+      <SaveDialog open={saveOpen()} onClose={() => setSaveOpen(false)} />
+    </StudioContext>
+  );
+}

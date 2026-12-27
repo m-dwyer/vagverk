@@ -1,0 +1,172 @@
+import { createEffect, createMemo, createSignal, For, Show, useContext } from 'solid-js';
+import { download } from '../export/download.ts';
+import type { StyleId } from '../model/styles.ts';
+import { FACTORY_PRESETS, STYLE_IDS, STYLES } from '../model/styles.ts';
+import { StudioContext } from '../state/studio.ts';
+import { Notice } from './Notice.tsx';
+
+export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
+  const studio = useContext(StudioContext);
+  const [query, setQuery] = createSignal('');
+  let dialog!: HTMLDialogElement;
+  let fileInput!: HTMLInputElement;
+
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (open && !dialog.open) dialog.showModal();
+      else if (!open && dialog.open) dialog.close();
+    },
+  );
+
+  const matches = (name: string, style: StyleId, tags: readonly string[]) => {
+    const text = query().trim().toLowerCase();
+    return [name, STYLES[style].label, ...tags].some((v) => v.toLowerCase().includes(text));
+  };
+
+  const yours = createMemo(() =>
+    studio
+      .presets()
+      .filter((p) => matches(p.name, p.style, p.tags))
+      .sort((a, b) => Number(b.favourite) - Number(a.favourite) || b.createdAt - a.createdAt),
+  );
+
+  const groups = createMemo(() =>
+    STYLE_IDS.map((style) => ({
+      style,
+      items: FACTORY_PRESETS.map((preset, index) => ({ preset, index })).filter(
+        ({ preset }) => preset.style === style && matches(preset.name, style, []),
+      ),
+    })).filter((group) => group.items.length > 0),
+  );
+
+  return (
+    <dialog
+      class="dialog"
+      aria-labelledby="presets-title"
+      ref={(el) => {
+        dialog = el;
+      }}
+      onClose={() => props.onClose()}
+    >
+      <div class="dialog-head">
+        <h2 id="presets-title">Presets</h2>
+        <button type="button" class="button" onClick={() => props.onClose()}>
+          Close
+        </button>
+      </div>
+
+      <label class="visually-hidden" for="preset-search">
+        Search presets
+      </label>
+      <input
+        class="text-input"
+        type="search"
+        id="preset-search"
+        name="preset-search"
+        placeholder="Search presets"
+        value={query()}
+        onInput={(e) => setQuery(e.currentTarget.value)}
+      />
+
+      <h3>Your presets</h3>
+      <Show when={studio.presets().length === 0}>
+        <p class="help">No saved presets yet. Save the current sound to start your collection.</p>
+      </Show>
+      <ul class="preset-list">
+        <For each={yours()} keyed={(p) => p.id}>
+          {(preset) => (
+            <li class="preset-row">
+              <button
+                type="button"
+                class="button preset-load"
+                onClick={() => {
+                  studio.loadUserPreset(preset().id);
+                  props.onClose();
+                }}
+              >
+                {preset().name}
+              </button>
+              <button
+                type="button"
+                class="button"
+                aria-label={`Favourite ${preset().name}`}
+                aria-pressed={preset().favourite ? 'true' : 'false'}
+                onClick={() => studio.toggleFavourite(preset().id)}
+              >
+                {preset().favourite ? '★' : '☆'}
+              </button>
+              <button
+                type="button"
+                class="button"
+                aria-label={`Delete ${preset().name}`}
+                onClick={() => studio.deletePreset(preset().id)}
+              >
+                Delete
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+
+      <h3>Factory presets</h3>
+      <For each={groups()} keyed={(group) => group.style}>
+        {(group) => (
+          <div>
+            <h4>{STYLES[group().style].label}</h4>
+            <div class="factory-row">
+              <For each={group().items} keyed={(item) => item.index}>
+                {(item) => (
+                  <button
+                    type="button"
+                    class="button"
+                    onClick={() => {
+                      studio.loadFactoryPreset(item().index);
+                      props.onClose();
+                    }}
+                  >
+                    {item().preset.name}
+                  </button>
+                )}
+              </For>
+            </div>
+          </div>
+        )}
+      </For>
+
+      <div class="dialog-actions">
+        <label class="visually-hidden" for="preset-file">
+          Preset file
+        </label>
+        <input
+          class="visually-hidden"
+          type="file"
+          id="preset-file"
+          name="preset-file"
+          accept=".json,application/json"
+          tabindex="-1"
+          ref={(el) => {
+            fileInput = el;
+          }}
+          onChange={(e) => {
+            const input = e.currentTarget;
+            const file = input.files?.[0];
+            if (!file) return;
+            void file.text().then((text) => {
+              studio.importPresets(text);
+              input.value = '';
+            });
+          }}
+        />
+        <button type="button" class="button" onClick={() => fileInput.click()}>
+          Import file
+        </button>
+        <button type="button" class="button" onClick={() => download(studio.exportPresets())}>
+          Export all
+        </button>
+      </div>
+
+      <Notice />
+    </dialog>
+  );
+}

@@ -1,0 +1,194 @@
+import type { Ticker } from 'pixi.js';
+import { Application, Container, Graphics } from 'pixi.js';
+
+export interface ScopeFrame {
+  wave: Float64Array; // 512 points of one cycle, peak 1
+  harmonics: Float64Array; // 48 magnitudes 0..1
+}
+
+export interface Scope {
+  update(frame: ScopeFrame): void;
+  destroy(): void;
+}
+
+const SIDE = 24;
+const GAP = 2;
+const GHOST_MS = 600;
+const DOT_CYCLES_PER_SECOND = 0.5;
+const SETTLED = 1e-4;
+const TRACE = '#ffe3a3';
+const BARS = '#e2674a';
+
+// Returns true while any point is still short of its target.
+function ease(shown: Float64Array, target: Float64Array, amount: number): boolean {
+  let moving = false;
+  for (let i = 0; i < shown.length; i++) {
+    const diff = target[i]! - shown[i]!;
+    if (Math.abs(diff) < SETTLED) {
+      shown[i] = target[i]!;
+    } else {
+      shown[i] = shown[i]! + diff * amount;
+      moving = true;
+    }
+  }
+  return moving;
+}
+
+export async function createScope(
+  host: HTMLElement,
+  getPhase: () => number,
+  reducedMotion: boolean,
+): Promise<Scope> {
+  const app = new Application();
+  await app.init({
+    resizeTo: host,
+    antialias: true,
+    backgroundAlpha: 0,
+    autoDensity: true,
+    resolution: Math.min(window.devicePixelRatio, 2),
+  });
+  host.appendChild(app.canvas);
+  const observer = new ResizeObserver(() => app.queueResize());
+  observer.observe(host);
+
+  const grid = new Graphics();
+  const bars = new Graphics();
+  const ghost = new Graphics();
+  const trace = new Graphics();
+  const playhead = new Graphics();
+  const root = new Container();
+  root.addChild(grid, bars, ghost, trace, playhead);
+  app.stage.addChild(root);
+
+  let targetWave = new Float64Array(0);
+  let targetBars = new Float64Array(0);
+  let shownWave = new Float64Array(0);
+  let shownBars = new Float64Array(0);
+  let ghostWave: Float64Array | null = null;
+  let ghostAge = 0;
+  let dot = 0;
+  let wasSounding = false;
+  let dirty = true;
+  let width = 0;
+  let height = 0;
+  let destroyed = false;
+
+  function strokeWave(
+    g: Graphics,
+    wave: Float64Array,
+    style: { width: number; color: string; alpha: number },
+  ): void {
+    const n = wave.length;
+    if (n === 0) return;
+    const waveHeight = height * 0.72;
+    const mid = waveHeight / 2;
+    const amp = mid * 0.85;
+    const step = (width - 2 * SIDE) / (2 * n);
+    g.moveTo(SIDE, mid - wave[0]! * amp);
+    for (let i = 1; i <= 2 * n; i++) g.lineTo(SIDE + i * step, mid - wave[i % n]! * amp);
+    g.stroke({ ...style, join: 'round' });
+  }
+
+  function drawGrid(): void {
+    const waveHeight = height * 0.72;
+    grid
+      .clear()
+      .moveTo(SIDE, waveHeight / 2)
+      .lineTo(width - SIDE, waveHeight / 2)
+      .moveTo(width / 2, 0)
+      .lineTo(width / 2, waveHeight)
+      .stroke({ width: 1, color: '#ffffff', alpha: 0.12, join: 'round' });
+  }
+
+  function drawBars(): void {
+    bars.clear();
+    const count = shownBars.length;
+    if (count === 0) return;
+    const barWidth = (width - 2 * SIDE - GAP * (count - 1)) / count;
+    if (barWidth <= 0) return;
+    const area = height * 0.22;
+    for (let i = 0; i < count; i++) {
+      const h = Math.sqrt(Math.max(0, shownBars[i]!)) * area;
+      bars.rect(SIDE + i * (barWidth + GAP), height - h, barWidth, h);
+    }
+    bars.fill({ color: BARS });
+  }
+
+  function drawPlayhead(sounding: boolean): void {
+    playhead.clear();
+    const n = shownWave.length;
+    if (!sounding || n === 0) return;
+    const at = dot * n;
+    const i = Math.floor(at);
+    const a = shownWave[i % n]!;
+    const value = a + (shownWave[(i + 1) % n]! - a) * (at - i);
+    const mid = (height * 0.72) / 2;
+    playhead
+      .circle(SIDE + (dot * (width - 2 * SIDE)) / 2, mid - value * mid * 0.85, 5)
+      .fill({ color: '#f7f1e8' });
+  }
+
+  app.ticker.add((ticker: Ticker) => {
+    const dt = ticker.deltaMS;
+    const resized = app.screen.width !== width || app.screen.height !== height;
+    width = app.screen.width;
+    height = app.screen.height;
+
+    const amount = 1 - Math.exp(-dt / 60);
+    const waveMoving = ease(shownWave, targetWave, amount);
+    const barsMoving = ease(shownBars, targetBars, amount);
+
+    const ghostVisible = ghostWave !== null;
+    if (ghostWave) {
+      ghostAge += dt;
+      if (ghostAge >= GHOST_MS) ghostWave = null;
+    }
+
+    const sounding = !reducedMotion && getPhase() > 0;
+    if (sounding) dot = (dot + (dt / 1000) * DOT_CYCLES_PER_SECOND) % 1;
+    const soundingChanged = sounding !== wasSounding;
+    wasSounding = sounding;
+
+    const moving = waveMoving || barsMoving || ghostVisible || sounding || soundingChanged;
+    if (!dirty && !resized && !moving) return;
+    if (width <= 0 || height <= 0) return;
+    dirty = false;
+
+    if (resized) drawGrid();
+    drawBars();
+    ghost.clear();
+    if (ghostWave) {
+      const alpha = 0.25 * (1 - ghostAge / GHOST_MS);
+      strokeWave(ghost, ghostWave, { width: 3, color: TRACE, alpha });
+    }
+    trace.clear();
+    strokeWave(trace, shownWave, { width: 10, color: TRACE, alpha: 0.14 });
+    strokeWave(trace, shownWave, { width: 3, color: TRACE, alpha: 1 });
+    drawPlayhead(sounding);
+  });
+
+  return {
+    update(frame) {
+      if (destroyed) return;
+      if (!reducedMotion && targetWave.length > 0) {
+        ghostWave = targetWave;
+        ghostAge = 0;
+      }
+      targetWave = frame.wave.slice();
+      targetBars = frame.harmonics.slice();
+      if (reducedMotion || shownWave.length !== targetWave.length) {
+        shownWave = reducedMotion ? targetWave.slice() : new Float64Array(targetWave.length);
+      }
+      if (reducedMotion || shownBars.length !== targetBars.length) {
+        shownBars = reducedMotion ? targetBars.slice() : new Float64Array(targetBars.length);
+      }
+      dirty = true;
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      observer.disconnect();
+      app.destroy(true, { children: true });
+    },
+  };
+}

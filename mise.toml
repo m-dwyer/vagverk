@@ -1,0 +1,36 @@
+[tools]
+node = "24"
+# package.json's packageManager field pins the exact version; pnpm switches itself to it.
+pnpm = "12"
+
+[tasks.setup]
+description = "Install dependencies"
+run = "pnpm install"
+
+[tasks.dev]
+description = "Start the Vite dev server"
+run = "pnpm run dev"
+
+[tasks.build]
+description = "Build the app for production"
+run = "pnpm run build"
+
+[tasks.test]
+description = "Run the tests"
+run = "pnpm run test"
+
+[tasks.lint]
+description = "Check lint and formatting with Biome"
+run = "pnpm run lint"
+
+[tasks.typecheck]
+description = "Type-check without emitting"
+run = "pnpm run typecheck"
+
+[tasks.hardware-test]
+description = "Write the hardware test WAV files and checklist"
+run = "pnpm run hardware-test"
+
+[tasks.check]
+description = "Run lint, typecheck and tests"
+depends = ["lint", "typecheck", "test"]

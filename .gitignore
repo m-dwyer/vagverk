@@ -1,0 +1,7 @@
+node_modules
+dist
+hardware-test
+.DS_Store
+*.local
+.vite
+coverage
