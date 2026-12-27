@@ -448,10 +448,6 @@ p {
   font-size: 0.875rem;
 }
 
-.macro-wide {
-  grid-column: 1 / -1;
-}
-
 /* Movement */
 
 .movement-bar {
@@ -836,6 +832,12 @@ p {
   font-size: 0.9375rem;
 }
 
+.fx-mark {
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 /* Dialogs and presets */
 
 .dialog {
@@ -910,7 +912,8 @@ p {
   gap: 6px;
 }
 
-.moves-mark {
+.moves-mark,
+.loop-mark {
   width: 16px;
   height: 10px;
   margin-left: 6px;
@@ -1233,6 +1236,26 @@ p {
 
 .harmonic-pinned .harmonic-fill {
   background: var(--pin);
+}
+
+/* Compact selects in the movement bar: label in front, so the bar stays one row high.
+   Kept after the base field rules so selectors run from low to high specificity. */
+
+.movement-bar .field {
+  flex-direction: row;
+  align-items: center;
+  align-self: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.movement-bar .field > label {
+  white-space: nowrap;
+}
+
+.movement-bar .select {
+  width: auto;
+  min-width: 0;
 }
 
 /* Motion */

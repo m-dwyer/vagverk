@@ -67,6 +67,17 @@ export function tableSetup(target: TargetId, count: number): string[] {
   return TARGETS[target].tableSetup.map((step) => step.replace('GRID to N', `GRID to ${count}`));
 }
 
+const TONVERK_LOOP_SETUP: readonly string[] = [
+  'Turn on USB DISK MODE and copy the WAV to User/Samples.',
+  'Single Player: set PLAY MODE to FORWARD LOOP and the amp page LOOP MODE to CONT.',
+  'Grainer: assign the sample and use SCAN to drift through it. 4 seconds or more works best.',
+];
+
+export function loopSetup(target: TargetId): string[] {
+  if (target === 'custom') return [];
+  return [...(target === 'tonverk' ? TONVERK_LOOP_SETUP : TARGETS[target].setup)];
+}
+
 export const DEFAULT_CUSTOM: ExportFormat = {
   sampleRate: 48000,
   format: 'pcm24',

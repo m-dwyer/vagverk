@@ -44,7 +44,7 @@ export function Macros() {
           </div>
         )}
       </For>
-      <div class="macro macro-wide">
+      <div class="macro">
         <label for="macro-motion">Motion</label>
         <Range
           id="macro-motion"
@@ -64,6 +64,28 @@ export function Macros() {
         <div class="macro-ends">
           <span>Still</span>
           <span>Moving</span>
+        </div>
+      </div>
+      <div class="macro">
+        <label for="macro-thick">Thick</label>
+        <Range
+          id="macro-thick"
+          name="macro-thick"
+          min={0}
+          max={1}
+          step={0.01}
+          value={studio.doc().stack.thick}
+          origin={0}
+          onInput={(v) => studio.previewThick(v)}
+          onChange={() => studio.endGesture()}
+          onDblClick={() => {
+            studio.previewThick(0);
+            studio.endGesture();
+          }}
+        />
+        <div class="macro-ends">
+          <span>Single</span>
+          <span>Stacked</span>
         </div>
       </div>
     </div>

@@ -4,12 +4,14 @@ import { createStudio, StudioContext } from './state/studio.ts';
 import { Deep } from './ui/Deep.tsx';
 import { Display } from './ui/Display.tsx';
 import { ExportPanel } from './ui/ExportPanel.tsx';
+import { FxFit } from './ui/FxFit.tsx';
 import { Header } from './ui/Header.tsx';
 import { Macros } from './ui/Macros.tsx';
 import { MovementBar } from './ui/MovementBar.tsx';
 import { Notice } from './ui/Notice.tsx';
 import { Pitch } from './ui/Pitch.tsx';
 import { PresetsDialog } from './ui/PresetsDialog.tsx';
+import { PreviewFx } from './ui/PreviewFx.tsx';
 import { Randomise } from './ui/Randomise.tsx';
 import { SaveDialog } from './ui/SaveDialog.tsx';
 import { Sources } from './ui/Sources.tsx';
@@ -49,7 +51,9 @@ export function App() {
           <div class="column">
             <Macros />
             <Randomise />
+            <FxFit />
             <Sources />
+            <PreviewFx />
           </div>
           <div class="column">
             <div class="panel-out">

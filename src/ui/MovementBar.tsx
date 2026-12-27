@@ -1,10 +1,12 @@
 import { For, Show, useContext } from 'solid-js';
 import { StudioContext } from '../state/studio.ts';
 import { Range } from './Range.tsx';
+import { ChordSelect, LengthSelect, SweepsSelect } from './StackSection.tsx';
 
 const VIEWS = [
   { id: 'table', label: 'Table' },
   { id: 'wave', label: 'Wave' },
+  { id: 'loop', label: 'Loop' },
 ] as const;
 const SIDES = [
   { id: 'start', label: 'Start' },
@@ -61,42 +63,53 @@ export function MovementBar() {
   const studio = useContext(StudioContext);
 
   return (
-    <Show when={studio.moving()}>
+    <Show when={studio.moving() || studio.stacked()}>
       <div class="movement-bar">
         <Choice
           name="view"
           legend="View"
-          options={VIEWS}
+          options={VIEWS.filter((view) => studio.views().includes(view.id))}
           value={studio.view()}
           onChange={(v) => studio.setView(v)}
         />
-        <Choice
-          name="edit"
-          legend="Edit"
-          showLegend
-          options={SIDES}
-          value={studio.side()}
-          onChange={(v) => studio.setSide(v)}
-        />
-        <div class="position">
-          <label for="position">Position</label>
-          <Range
-            id="position"
-            min={0}
-            max={1}
-            step={0.01}
-            value={studio.position()}
-            onInput={(v) => studio.setPosition(v)}
+        <Show when={studio.moving()}>
+          <Choice
+            name="edit"
+            legend="Edit"
+            showLegend
+            options={SIDES}
+            value={studio.side()}
+            onChange={(v) => studio.setSide(v)}
           />
-        </div>
-        <Choice
-          name="scan"
-          legend="Scan"
-          showLegend
-          options={SCANS}
-          value={studio.scan()}
-          onChange={(v) => studio.setScan(v)}
-        />
+        </Show>
+        <Show when={studio.moving() && !studio.stacked()}>
+          <div class="position">
+            <label for="position">Position</label>
+            <Range
+              id="position"
+              min={0}
+              max={1}
+              step={0.01}
+              value={studio.position()}
+              onInput={(v) => studio.setPosition(v)}
+            />
+          </div>
+          <Choice
+            name="scan"
+            legend="Scan"
+            showLegend
+            options={SCANS}
+            value={studio.scan()}
+            onChange={(v) => studio.setScan(v)}
+          />
+        </Show>
+        <Show when={studio.stacked()}>
+          <ChordSelect id="stack-chord" />
+          <LengthSelect id="stack-seconds" />
+          <Show when={studio.moving()}>
+            <SweepsSelect id="stack-sweeps" />
+          </Show>
+        </Show>
       </div>
     </Show>
   );

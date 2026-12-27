@@ -2,15 +2,13 @@ import { createMemo, createSignal, flush } from 'solid-js';
 import { synthesise } from '../dsp/fft.ts';
 import type { Tone } from '../dsp/render.ts';
 import { peakNormalise } from '../dsp/sources.ts';
-import { download } from '../export/download.ts';
 import { fileStem } from '../export/naming.ts';
-import type { PackFormat } from '../export/pack.ts';
-import { exportPack } from '../export/pack.ts';
-import type { TableOptions } from '../export/table.ts';
+import type { PackItem } from '../export/pack.ts';
 import { elektronNote } from '../model/pitch.ts';
 import type { RandomAmount } from '../model/randomise.ts';
 import { variations } from '../model/randomise.ts';
 import type { LockId, Recipe } from '../model/recipe.ts';
+import { NO_STACK } from '../model/stack.ts';
 import type { StyleId } from '../model/styles.ts';
 import { NO_TABLE } from '../model/table.ts';
 import { defaultPresetName, serialisePresets } from './presets.ts';
@@ -30,8 +28,7 @@ export interface VariationDeps {
   play(midi: number): void;
   stop(): void;
   use(recipe: Recipe): void;
-  packFormat(): PackFormat;
-  tableOptions(): TableOptions;
+  exportPack(items: readonly PackItem[], label: string, presetsJson: string): void;
   exportChain(recipes: readonly Recipe[]): void;
 }
 
@@ -169,15 +166,12 @@ export function createVariations(deps: VariationDeps) {
         recipe: item.recipe,
         locks: [],
         table: NO_TABLE,
+        stack: NO_STACK,
       }));
-      download(
-        exportPack(
-          chosen.map((item) => ({ recipe: item.recipe })),
-          deps.packFormat(),
-          `${styles.get(first.recipe)}-${elektronNote(first.recipe.midi)}`,
-          serialisePresets(presets),
-          deps.tableOptions(),
-        ),
+      deps.exportPack(
+        chosen.map((item) => ({ recipe: item.recipe })),
+        `${styles.get(first.recipe)}-${elektronNote(first.recipe.midi)}`,
+        serialisePresets(presets),
       );
     },
   };

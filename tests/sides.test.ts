@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRecipe } from '../src/model/recipe.ts';
+import { NO_STACK } from '../src/model/stack.ts';
 import { styleStart } from '../src/model/styles.ts';
 import { autoEnd, makeTable } from '../src/model/table.ts';
 import {
@@ -9,6 +10,7 @@ import {
   swapEnds,
   writeActive,
   writeMidi,
+  writeStack,
 } from '../src/state/sides.ts';
 import type { Doc } from '../src/state/studio.ts';
 
@@ -19,6 +21,7 @@ const doc: Doc = {
   presetName: null,
   locks: [],
   table: makeTable({ motion: 0.5 }),
+  stack: NO_STACK,
 };
 const other = makeRecipe({
   ...start,
@@ -68,5 +71,15 @@ describe('sides', () => {
     expect(writeActive(doc, 'start', start)).toBe(doc);
     expect(writeActive(doc, 'end', activeRecipe(doc, 'end'))).toBe(doc);
     expect(writeMidi(doc, start.midi)).toBe(doc);
+    expect(writeStack(doc, { thick: 0 })).toBe(doc);
+  });
+
+  it('writes the stack without touching either sound', () => {
+    const next = writeStack(doc, { thick: 0.5, chord: 'fifth' });
+    expect(next.stack.thick).toBe(0.5);
+    expect(next.stack.chord).toBe('fifth');
+    expect(next.recipe).toBe(doc.recipe);
+    expect(next.table).toBe(doc.table);
+    expect(writeActive(next, 'end', other).stack).toBe(next.stack);
   });
 });

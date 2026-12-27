@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { fileStem } from '../src/export/naming.ts';
 import type { PackFormat } from '../src/export/pack.ts';
 import { exportPack } from '../src/export/pack.ts';
+import { stackStem } from '../src/export/stack.ts';
 import { DEFAULT_TABLE_OPTIONS, tableStem } from '../src/export/table.ts';
 import { DEFAULT_CUSTOM } from '../src/export/targets.ts';
 import { makeRecipe } from '../src/model/recipe.ts';
+import { makeStack, NO_STACK } from '../src/model/stack.ts';
 import { makeTable, NO_TABLE } from '../src/model/table.ts';
 import type { UserPreset } from '../src/state/presets.ts';
 import { parsePresets, serialisePresets } from '../src/state/presets.ts';
@@ -25,6 +27,7 @@ const presets: UserPreset[] = recipes.map((recipe, i) => ({
   recipe,
   locks: [],
   table: NO_TABLE,
+  stack: NO_STACK,
 }));
 
 describe('exportPack', () => {
@@ -76,6 +79,23 @@ describe('exportPack', () => {
         `Tonverk/${tableStem(sound, 'tonverk', DEFAULT_TABLE_OPTIONS)}.wav`,
       ]),
     );
+  });
+
+  it('writes a stacked sound as a stereo loop per target, even when moving', () => {
+    const recipe = recipes[0]!;
+    const sound = {
+      recipe,
+      style: 'acid' as const,
+      table: makeTable({ motion: 1, waves: 4 }),
+      stack: makeStack({ thick: 0.5, voices: 3, seconds: 1 }),
+    };
+    const files = unzipSync(exportPack([{ recipe, sound }], devices, 'x', '').bytes);
+    for (const folder of ['Digitakt II', 'Tonverk']) {
+      const wav = files[`${folder}/${stackStem(sound)}.wav`]!;
+      // The channel count in the fmt chunk.
+      expect(wav[22], folder).toBe(2);
+    }
+    expect(strFromU8(files['README.txt']!)).toContain('Tonverk, loops');
   });
 
   it('cleans the label', () => {

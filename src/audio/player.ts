@@ -1,5 +1,7 @@
 import type { TableData } from '../dsp/table.ts';
 import { midiToHz } from '../model/pitch.ts';
+import { createFx, type Fx, type FxSettings } from './fx.ts';
+import type { StackData } from './stack-renderer.ts';
 import workletUrl from './table.worklet.ts?worker&url';
 import type { VoiceMessage, VoiceTable } from './table-voice.ts';
 
@@ -10,6 +12,9 @@ export interface Player {
   setScan(rate: number): void; // Hz, 0: manual
   setSmooth(on: boolean): void;
   onPosition(listener: (p: number) => void): void; // while scanning
+  setLong(data: StackData | null): void; // takes priority over the table and the single loop
+  loopPhase(): number; // 0..1 position within the long loop, 0 when silent
+  setFx(settings: FxSettings): void;
   noteOn(midi: number): void;
   noteOff(): void;
   setVolume(value: number): void; // 0..1
@@ -34,6 +39,21 @@ interface Voice {
   cycleSeconds: number;
 }
 
+interface Long {
+  data: StackData;
+  buffer: AudioBuffer | null;
+}
+
+interface LongVoice {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  midi: number;
+  rate: number;
+  startTime: number;
+  startOffset: number;
+  duration: number;
+}
+
 interface TableNode {
   node: AudioWorkletNode;
   gain: GainNode;
@@ -47,13 +67,15 @@ interface TableNote {
 const SAMPLE_RATE = 48000;
 const CROSSFADE = 0.025;
 const RELEASE = 0.03;
+const LONG_CROSSFADE = 0.04;
 /** Extra time before the worklet stops rendering, so the gain has surely closed. */
 const IDLE_MARGIN = 0.05;
 
 export function createPlayer(): Player {
   const supported = typeof AudioContext !== 'undefined';
   let ctx: AudioContext | null = null;
-  let master: GainNode | null = null;
+  let bus: GainNode | null = null; // every voice plays into this, ahead of the effects
+  let master: GainNode | null = null; // volume
   let loop: Loop | null = null;
   let voice: Voice | null = null;
   let volume = 0.6;
@@ -67,6 +89,10 @@ export function createPlayer(): Player {
   let scanRate = 0;
   let smooth = true;
   let positionListener: ((p: number) => void) | null = null;
+  let long: Long | null = null;
+  let longVoice: LongVoice | null = null;
+  let fx: Fx | null = null;
+  let fxSettings: FxSettings | null = null;
 
   const masterGain = () => volume * volume * 0.5;
 
@@ -83,6 +109,11 @@ export function createPlayer(): Player {
       master = ctx.createGain();
       master.gain.value = masterGain();
       master.connect(ctx.destination);
+      bus = ctx.createGain();
+      fx = createFx(ctx);
+      bus.connect(fx.input);
+      fx.output.connect(master);
+      if (fxSettings) fx.set(fxSettings);
     }
     return ctx;
   }
@@ -93,9 +124,16 @@ export function createPlayer(): Player {
     return buffer;
   }
 
+  function loopPhase(): number {
+    if (!ctx || !longVoice) return 0;
+    const elapsed = ctx.currentTime - longVoice.startTime;
+    return ((elapsed * longVoice.rate + longVoice.startOffset) / longVoice.duration) % 1;
+  }
+
   function phase(): number {
-    if (ctx && tableNote) {
-      const cycles = (ctx.currentTime - tableNote.startTime) * midiToHz(tableNote.midi);
+    const note = longVoice ?? tableNote;
+    if (ctx && note) {
+      const cycles = (ctx.currentTime - note.startTime) * midiToHz(note.midi);
       return Math.max(1e-6, cycles % 1);
     }
     if (!ctx || !voice) return 0;
@@ -103,13 +141,62 @@ export function createPlayer(): Player {
     return ((elapsed * voice.rate + voice.startOffset) / voice.cycleSeconds) % 1;
   }
 
-  function release(old: Voice, now: number, seconds: number): void {
+  function release(old: Pick<Voice, 'source' | 'gain'>, now: number, seconds: number): void {
     ramp(old.gain.gain, 0, now, seconds);
     old.source.stop(now + seconds);
   }
 
+  function closeLong(seconds: number): void {
+    if (!ctx || !longVoice) return;
+    release(longVoice, ctx.currentTime, seconds);
+    longVoice = null;
+  }
+
+  function startLong(midi: number): void {
+    if (!ctx || !bus || !long) return;
+    const { data } = long;
+    if (!long.buffer) {
+      long.buffer = ctx.createBuffer(2, data.left.length, SAMPLE_RATE);
+      long.buffer.getChannelData(0).set(data.left);
+      long.buffer.getChannelData(1).set(data.right);
+    }
+    const buffer = long.buffer;
+    const now = ctx.currentTime;
+    const startOffset = loopPhase() * buffer.duration;
+    const rate = 2 ** ((midi - data.midi) / 12);
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.playbackRate.value = rate;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    source.connect(gain);
+    gain.connect(bus);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
+
+    ramp(gain.gain, 1, now, LONG_CROSSFADE);
+    source.start(now, startOffset);
+    closeLong(LONG_CROSSFADE);
+    if (voice) release(voice, now, LONG_CROSSFADE);
+    voice = null;
+    closeTable(LONG_CROSSFADE);
+    longVoice = {
+      source,
+      gain,
+      midi,
+      rate,
+      startTime: now,
+      startOffset,
+      duration: buffer.duration,
+    };
+  }
+
   function startVoice(midi: number): void {
-    if (!ctx || !master || !loop) return;
+    if (!ctx || !bus || !loop) return;
     loop.buffer ??= buildBuffer(ctx, loop.samples);
     const buffer = loop.buffer;
     const now = ctx.currentTime;
@@ -123,16 +210,18 @@ export function createPlayer(): Player {
     const gain = ctx.createGain();
     gain.gain.value = 0;
     source.connect(gain);
-    gain.connect(master);
+    gain.connect(bus);
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
     };
 
-    ramp(gain.gain, 1, now, CROSSFADE);
+    const fade = longVoice ? LONG_CROSSFADE : CROSSFADE;
+    ramp(gain.gain, 1, now, fade);
     source.start(now, startOffset);
-    if (voice) release(voice, now, CROSSFADE);
-    closeTable(CROSSFADE);
+    if (voice) release(voice, now, fade);
+    closeTable(fade);
+    closeLong(fade);
     voice = {
       source,
       gain,
@@ -157,9 +246,11 @@ export function createPlayer(): Player {
     clearTimeout(idleTimer);
     setParam('frequency', midiToHz(midi));
     send({ type: 'active', on: true });
-    ramp(tableNode.gain.gain, 1, now, CROSSFADE);
-    if (voice) release(voice, now, CROSSFADE);
+    const fade = longVoice ? LONG_CROSSFADE : CROSSFADE;
+    ramp(tableNode.gain.gain, 1, now, fade);
+    if (voice) release(voice, now, fade);
     voice = null;
+    closeLong(fade);
     tableNote = { midi, startTime: tableNote?.startTime ?? now };
   }
 
@@ -193,25 +284,27 @@ export function createPlayer(): Player {
       worklet = 'ready';
     } catch {
       worklet = 'failed';
-      if (held !== null && !voice) startVoice(held);
+      if (!long && held !== null && !voice) startVoice(held);
       return;
     }
     setParam('position', position);
     send({ type: 'smooth', on: smooth });
     send({ type: 'scan', rate: scanRate });
     if (table) send({ type: 'table', ...table });
-    if (table && held !== null) startTable(held);
+    if (table && !long && held !== null) startTable(held);
   }
 
   function play(midi: number): void {
-    if (!table || worklet === 'failed') {
+    if (long) {
+      startLong(midi);
+    } else if (!table || worklet === 'failed') {
       startVoice(midi);
     } else if (worklet === 'ready') {
       startTable(midi);
     } else {
       // A loop that is already sounding follows the keys until the worklet is ready.
-      if (voice) startVoice(midi);
-      if (worklet === 'idle' && ctx && master) void loadWorklet(ctx, master);
+      if (voice || longVoice) startVoice(midi);
+      if (worklet === 'idle' && ctx && bus) void loadWorklet(ctx, bus);
     }
   }
 
@@ -226,12 +319,24 @@ export function createPlayer(): Player {
     setTable(data, hz) {
       if (!supported) return;
       table = data ? { count: data.count, mips: data.mips, hz } : null;
+      if (table) send({ type: 'table', ...table });
+      // The long loop has priority: a new table must not restart it.
+      if (long || held === null) return;
       if (table) {
-        send({ type: 'table', ...table });
-        if (held !== null && !tableNote) play(held);
-      } else if (held !== null && !voice) {
+        if (!tableNote) play(held);
+      } else if (!voice) {
         startVoice(held);
       }
+    },
+    setLong(data) {
+      if (!supported || data === (long?.data ?? null)) return;
+      long = data ? { data, buffer: null } : null;
+      if (held !== null) play(held);
+    },
+    loopPhase,
+    setFx(settings) {
+      fxSettings = { ...settings };
+      fx?.set(fxSettings);
     },
     setPosition(p) {
       position = Math.min(1, Math.max(0, p));
@@ -259,6 +364,7 @@ export function createPlayer(): Player {
       held = null;
       if (!ctx) return;
       closeTable(RELEASE);
+      closeLong(RELEASE);
       if (!voice) return;
       release(voice, ctx.currentTime, RELEASE);
       voice = null;

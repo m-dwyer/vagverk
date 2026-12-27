@@ -1,6 +1,8 @@
 import { shapeWord } from '../export/naming.ts';
 import type { LockId, Recipe } from '../model/recipe.ts';
 import { hashRecipe, parseLocks, parseRecipe } from '../model/recipe.ts';
+import type { Stack } from '../model/stack.ts';
+import { parseStack } from '../model/stack.ts';
 import type { StyleId } from '../model/styles.ts';
 import { STYLE_IDS } from '../model/styles.ts';
 import type { Table } from '../model/table.ts';
@@ -16,6 +18,7 @@ export interface UserPreset {
   recipe: Recipe;
   locks: readonly LockId[];
   table: Table;
+  stack: Stack;
 }
 
 export interface KeyValueStore {
@@ -46,7 +49,19 @@ function parsePreset(value: unknown): UserPreset | null {
   if (!styleId || !recipe || trimmed === '') return null;
   const locks = parseLocks(value.locks);
   const table = parseTable(value.table);
-  return { id, name: trimmed, tags, favourite, createdAt, style: styleId, recipe, locks, table };
+  const stack = parseStack(value.stack);
+  return {
+    id,
+    name: trimmed,
+    tags,
+    favourite,
+    createdAt,
+    style: styleId,
+    recipe,
+    locks,
+    table,
+    stack,
+  };
 }
 
 export function parsePresets(json: string): UserPreset[] {

@@ -1,17 +1,25 @@
 import { createContext, createEffect, createMemo, createSignal } from 'solid-js';
+import type { FxSettings } from '../audio/fx.ts';
 import { createPlayer } from '../audio/player.ts';
 import { synthesise } from '../dsp/fft.ts';
 import type { Tone } from '../dsp/render.ts';
 import { alignedPhase, renderLoop, renderTone } from '../dsp/render.ts';
 import { peakNormalise } from '../dsp/sources.ts';
-import { download } from '../export/download.ts';
 import { fileStem } from '../export/naming.ts';
-import type { ExportFile, PackFormat } from '../export/pack.ts';
-import { exportBoth, exportPack, exportSingle } from '../export/pack.ts';
+import { OCTAVE_SETUP, octaveStem, octaveSummary } from '../export/octaves.ts';
+import type { ExportFile, PackFormat, PackItem } from '../export/pack.ts';
+import { stackStem, stackSummary } from '../export/stack.ts';
 import type { TableOptions, TableTarget } from '../export/table.ts';
-import { exportChain, exportTable, tableStem, tableSummary } from '../export/table.ts';
+import { tableStem, tableSummary } from '../export/table.ts';
 import type { ExportFormat } from '../export/targets.ts';
-import { DEFAULT_CUSTOM, formatSummary, TARGETS, tableSetup } from '../export/targets.ts';
+import {
+  DEFAULT_CUSTOM,
+  formatSummary,
+  loopSetup,
+  TARGETS,
+  tableSetup,
+} from '../export/targets.ts';
+import { FX_FITS, fitForFx } from '../model/fx-fit.ts';
 import type { RandomAmount } from '../model/randomise.ts';
 import { randomise } from '../model/randomise.ts';
 import type { Layer, LockId, MacroId, ParamId, Recipe, SourceKind } from '../model/recipe.ts';
@@ -26,12 +34,15 @@ import {
   parseLocks,
   parseRecipe,
 } from '../model/recipe.ts';
+import type { Stack } from '../model/stack.ts';
+import { isStacked, makeStack, NO_STACK, parseStack } from '../model/stack.ts';
 import type { StyleId } from '../model/styles.ts';
 import { FACTORY_PRESETS, STYLE_IDS, STYLES, styleStart } from '../model/styles.ts';
 import type { Sound, Table } from '../model/table.ts';
 import { endSound, isMoving, NO_TABLE, parseTable } from '../model/table.ts';
 import type { Look } from '../ui/look.ts';
 import { applyLook, LOOK_KEY, parseLook } from '../ui/look.ts';
+import { createExporting } from './exporting.ts';
 import * as history from './history.ts';
 import type { Scan } from './movement.ts';
 import { createMovement, parseScan, parseTableOptions } from './movement.ts';
@@ -52,8 +63,10 @@ import {
   swapEnds,
   writeActive,
   writeMidi,
+  writeStack,
   writeTable,
 } from './sides.ts';
+import { createStacking } from './stacking.ts';
 import { createVariations } from './variations.ts';
 
 export interface Doc {
@@ -62,6 +75,7 @@ export interface Doc {
   readonly presetName: string | null;
   readonly locks: readonly LockId[];
   readonly table: Table;
+  readonly stack: Stack;
 }
 
 export type ExportChoice = 'digitakt2' | 'tonverk' | 'both' | 'custom';
@@ -75,8 +89,30 @@ interface Session {
   volume: number;
   scan: Scan;
   tableOptions: TableOptions;
+  octaveSet: boolean;
+  fx: FxSettings;
 }
 
+const DEFAULT_FX: FxSettings = {
+  on: false,
+  cutoff: 0.7,
+  reso: 0.2,
+  effect: 'none',
+  amount: 0.5,
+};
+const FX_EFFECTS: readonly FxSettings['effect'][] = [
+  'none',
+  'drive',
+  'folder',
+  'crush',
+  'comb',
+  'bank',
+  'phaser',
+  'chorus',
+  'delay',
+  'reverb',
+];
+const EXPORT_FAILED = "Couldn't make that file. Try again.";
 const EXPORT_CHOICES: readonly ExportChoice[] = ['digitakt2', 'tonverk', 'both', 'custom'];
 const SAVE_FAILED = "Couldn't save in this browser. Export your presets to keep them.";
 const NOTICE_MS = 5000;
@@ -94,6 +130,20 @@ function parseFormat(value: unknown): ExportFormat {
   return valid ? (f as ExportFormat) : DEFAULT_CUSTOM;
 }
 
+function parseFx(value: unknown): FxSettings {
+  if (typeof value !== 'object' || value === null) return DEFAULT_FX;
+  const f = value as Partial<FxSettings>;
+  const unit = (n: unknown, fallback: number) =>
+    typeof n === 'number' && n >= 0 && n <= 1 ? n : fallback;
+  return {
+    on: f.on === true,
+    cutoff: unit(f.cutoff, DEFAULT_FX.cutoff),
+    reso: unit(f.reso, DEFAULT_FX.reso),
+    effect: FX_EFFECTS.find((effect) => effect === f.effect) ?? DEFAULT_FX.effect,
+    amount: unit(f.amount, DEFAULT_FX.amount),
+  };
+}
+
 function restoreSession(storage: KeyValueStore): Session {
   let saved: {
     doc?: {
@@ -102,7 +152,10 @@ function restoreSession(storage: KeyValueStore): Session {
       presetName?: unknown;
       locks?: unknown;
       table?: unknown;
+      stack?: unknown;
     };
+    octaveSet?: unknown;
+    fx?: unknown;
     scan?: unknown;
     tableOptions?: unknown;
     mode?: unknown;
@@ -127,8 +180,18 @@ function restoreSession(storage: KeyValueStore): Session {
           presetName: typeof name === 'string' ? name : null,
           locks,
           table: parseTable(saved.doc?.table),
+          stack: parseStack(saved.doc?.stack),
         }
-      : { recipe: styleStart('acid', 36), style: 'acid', presetName: null, locks, table: NO_TABLE },
+      : {
+          recipe: styleStart('acid', 36),
+          style: 'acid',
+          presetName: null,
+          locks,
+          table: NO_TABLE,
+          stack: NO_STACK,
+        },
+    octaveSet: saved.octaveSet === true,
+    fx: parseFx(saved.fx),
     scan: parseScan(saved.scan),
     tableOptions: parseTableOptions(saved.tableOptions),
     mode: saved.mode === 'deep' ? 'deep' : 'instant',
@@ -196,6 +259,14 @@ export function createStudio(storage: KeyValueStore) {
   const style = createMemo(() => doc().style);
   const table = createMemo(() => doc().table);
   const moving = createMemo(() => isMoving(table()));
+  const stack = createMemo(() => doc().stack);
+  const stacked = createMemo(() => isStacked(stack()));
+  const [octaveSet, setOctaveSet] = createSignal(session.octaveSet);
+  const octaves = createMemo(() => exportChoice() === 'tonverk' && octaveSet());
+  // Kept beside the signal, so that two changes in a row both apply.
+  let currentFx = session.fx;
+  const [fx, setFxValue] = createSignal<FxSettings>(currentFx);
+  player.setFx(currentFx);
 
   // Kept beside the signal, so that an edit right after setSide reaches the right sound.
   let currentSide: Side = 'start';
@@ -235,10 +306,38 @@ export function createStudio(storage: KeyValueStore) {
     play,
     stop,
     use: (chosen) => edit((d) => ({ ...writeActive(d, sideIn(d), chosen), presetName: null })),
-    packFormat,
-    tableOptions: () => movement.tableOptions(),
+    exportPack: (items, label, presetsJson) => runPack(items, label, presetsJson),
     exportChain: (recipes) =>
-      download(exportChain(recipes, exportChoice(), movement.tableOptions(), customFormat())),
+      exporter.run({
+        kind: 'chain',
+        recipes,
+        target: exportChoice(),
+        options: movement.tableOptions(),
+        custom: customFormat(),
+      }),
+  });
+
+  const exporter = createExporting(() => showNotice(EXPORT_FAILED));
+  function runPack(items: readonly PackItem[], label: string, presetsJson: string) {
+    exporter.run({
+      kind: 'pack',
+      items,
+      format: packFormat(),
+      label,
+      presetsJson,
+      options: movement.tableOptions(),
+    });
+  }
+
+  const stacking = createStacking({
+    player,
+    recipe,
+    style,
+    table,
+    stack,
+    moving,
+    stacked,
+    auditioned: variations.auditioned,
   });
 
   const movement = createMovement({
@@ -272,29 +371,50 @@ export function createStudio(storage: KeyValueStore) {
     };
   });
   const harmonicLevels = createMemo(() => bars(activeTone(), 32));
-  const sound = createMemo<Sound>(() => ({ recipe: recipe(), style: style(), table: table() }));
+  const sound = createMemo<Sound>(() => ({
+    recipe: recipe(),
+    style: style(),
+    table: table(),
+    stack: stack(),
+  }));
   // 'both' is named after its Digitakt II file.
   const stem = createMemo(() => {
+    if (stacked()) return stackStem(sound());
     if (!moving()) return fileStem(recipe());
     const choice = exportChoice();
     const target = choice === 'both' ? 'digitakt2' : choice;
     return tableStem(sound(), target, movement.tableOptions());
   });
-  const fileName = createMemo(() =>
-    exportChoice() === 'both' ? `vagverk_${stem()}.zip` : `${stem()}.wav`,
-  );
+  const fileName = createMemo(() => {
+    if (octaves()) return `${octaveStem(sound())}.zip`;
+    return exportChoice() === 'both' ? `vagverk_${stem()}.zip` : `${stem()}.wav`;
+  });
   const exportSummaries = createMemo((): { label: string; text: string }[] => {
     const choice = exportChoice();
     const targets: readonly TableTarget[] = choice === 'both' ? ['digitakt2', 'tonverk'] : [choice];
     return targets.map((target) => {
       const format = target === 'custom' ? customFormat() : TARGETS[target].format;
+      // Device files of a loop are stereo.
+      const loopFormat: ExportFormat = target === 'custom' ? format : { ...format, channels: 2 };
+      if (octaves()) return { label: 'Tonverk', text: octaveSummary(sound()) };
       return {
         label: target === 'custom' ? 'Custom' : TARGETS[target].label,
-        text: moving()
-          ? tableSummary(sound(), target, movement.tableOptions(), format)
-          : formatSummary(format),
+        text: stacked()
+          ? stackSummary(sound(), loopFormat)
+          : moving()
+            ? tableSummary(sound(), target, movement.tableOptions(), format)
+            : formatSummary(format),
       };
     });
+  });
+  const exportLabel = createMemo(() => {
+    if (exporter.exporting()) return 'Exporting…';
+    const choice = exportChoice();
+    if (choice === 'both') return 'Export both as ZIP';
+    if (octaves()) return 'Export octave set';
+    if (stacked()) return 'Export loop';
+    if (!moving()) return 'Export WAV';
+    return choice === 'digitakt2' ? 'Export chain' : 'Export wavetable';
   });
   const canUndo = createMemo(() => history.canUndo(timeline()));
   const canRedo = createMemo(() => history.canRedo(timeline()));
@@ -372,6 +492,16 @@ export function createStudio(storage: KeyValueStore) {
     return tweak(current, { pins });
   }
 
+  // The loop view is shown in the same edit that first turns the stack on.
+  function followStack(patch: Partial<Stack>) {
+    if (!stacked() && isStacked(makeStack({ ...stack(), ...patch }))) stacking.setView('loop');
+  }
+
+  function previewStack(patch: Partial<Stack>) {
+    followStack(patch);
+    update((h) => history.preview(h, writeStack(h.present, patch)));
+  }
+
   function packFormat(): PackFormat {
     const choice = exportChoice();
     if (choice === 'custom') return { kind: 'custom', format: customFormat() };
@@ -411,6 +541,8 @@ export function createStudio(storage: KeyValueStore) {
         volume: volume(),
         scan: movement.scan(),
         tableOptions: movement.tableOptions(),
+        octaveSet: octaveSet(),
+        fx: fx(),
       }),
     (json) => {
       const timer = setTimeout(() => {
@@ -509,14 +641,44 @@ export function createStudio(storage: KeyValueStore) {
     setPosition: movement.setPosition,
     scan: movement.scan,
     setScan: movement.setScan,
-    view: movement.view,
-    setView: movement.setView,
+    views: stacking.views,
+    view: stacking.view,
+    setView: stacking.setView,
+    stacked,
+    previewThick(value: number) {
+      previewStack({ thick: value });
+    },
+    previewStack,
+    setStack(patch: Partial<Stack>) {
+      followStack(patch);
+      edit((d) => writeStack(d, patch));
+    },
+    applyFxFit(id: (typeof FX_FITS)[number]['id']) {
+      const fit = FX_FITS.find((f) => f.id === id);
+      if (!fit) return;
+      change((r) => fitForFx(r, id));
+      showNotice(fit.hint);
+    },
+    loopPeaks: stacking.loopPeaks,
+    loopPhase: () => player.loopPhase(),
+    octaveSet,
+    setOctaveSet,
+    fx,
+    setFx(patch: Partial<FxSettings>) {
+      currentFx = { ...currentFx, ...patch };
+      setFxValue(currentFx);
+      player.setFx(currentFx);
+    },
+    exporting: exporter.exporting,
+    exportLabel,
     terrain: movement.terrain,
     tableData: movement.tableData,
     tableOptions: movement.tableOptions,
     setTableOptions: movement.setTableOptions,
     exportSummaries,
     setupFor(target: 'digitakt2' | 'tonverk'): readonly string[] {
+      if (target === 'tonverk' && octaves()) return OCTAVE_SETUP;
+      if (stacked()) return loopSetup(target);
       return moving() ? tableSetup(target, table().waves) : TARGETS[target].setup;
     },
     fileName,
@@ -625,6 +787,7 @@ export function createStudio(storage: KeyValueStore) {
         recipe: doc().recipe,
         locks: doc().locks,
         table: doc().table,
+        stack: doc().stack,
       };
       // A failed write keeps its own notice rather than claiming success.
       if (storePresets([preset, ...presets()])) showNotice(`Saved "${trimmed}".`);
@@ -633,9 +796,16 @@ export function createStudio(storage: KeyValueStore) {
     loadUserPreset(id: string) {
       const preset = presets().find((p) => p.id === id);
       if (!preset) return;
-      const { recipe: loaded, style, name, locks, table: saved } = preset;
+      const { recipe: loaded, style, name, locks, table: saved, stack: savedStack } = preset;
       chooseSide('start');
-      edit(() => ({ recipe: loaded, style, presetName: name, locks, table: saved }));
+      edit(() => ({
+        recipe: loaded,
+        style,
+        presetName: name,
+        locks,
+        table: saved,
+        stack: savedStack,
+      }));
     },
     loadFactoryPreset(index: number) {
       const preset = FACTORY_PRESETS[index];
@@ -647,6 +817,7 @@ export function createStudio(storage: KeyValueStore) {
         style: preset.style,
         presetName: preset.name,
         table: preset.table,
+        stack: preset.stack,
       }));
     },
     toggleFavourite(id: string) {
@@ -691,23 +862,22 @@ export function createStudio(storage: KeyValueStore) {
       const items = list.map((p) => ({
         recipe: p.recipe,
         name: p.name,
-        sound: { recipe: p.recipe, style: p.style, table: p.table },
+        sound: { recipe: p.recipe, style: p.style, table: p.table, stack: p.stack },
       }));
-      const json = serialisePresets(list);
-      download(exportPack(items, packFormat(), 'presets', json, movement.tableOptions()));
+      runPack(items, 'presets', serialisePresets(list));
     },
     exportNow() {
-      const choice = exportChoice();
-      if (moving()) {
-        download(exportTable(sound(), choice, movement.tableOptions(), customFormat()));
+      if (octaves()) {
+        exporter.run({ kind: 'octaves', sound: sound() });
         return;
       }
-      if (choice === 'both') {
-        download(exportBoth(recipe()));
-        return;
-      }
-      const format = choice === 'custom' ? customFormat() : TARGETS[choice].format;
-      download(exportSingle(recipe(), format));
+      exporter.run({
+        kind: 'sound',
+        sound: sound(),
+        target: exportChoice(),
+        options: movement.tableOptions(),
+        custom: customFormat(),
+      });
     },
   };
 }

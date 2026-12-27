@@ -1,5 +1,7 @@
 import type { ParamId, Recipe } from './recipe.ts';
 import { canonicalRecipe, hashRecipe, hashText, makeRecipe, parseRecipe } from './recipe.ts';
+import type { Stack } from './stack.ts';
+import { isStacked } from './stack.ts';
 import type { StyleId } from './styles.ts';
 
 export const WAVE_COUNTS = [4, 8, 16, 32, 64] as const;
@@ -110,13 +112,33 @@ export interface Sound {
   readonly recipe: Recipe;
   readonly style: StyleId;
   readonly table: Table;
+  readonly stack?: Stack;
+}
+
+function stackHashPart(stack: Stack | undefined): string {
+  if (!stack || !isStacked(stack)) return '';
+  const { thick, chord, voices, detune, width, wander, seconds, sweeps } = stack;
+  const fields = [
+    thick.toFixed(4),
+    chord,
+    voices,
+    detune.toFixed(4),
+    width.toFixed(4),
+    wander.toFixed(4),
+    seconds,
+    sweeps,
+  ];
+  return `|K${fields.join(',')}`;
 }
 
 export function hashSound(sound: Sound): string {
   const { recipe, style, table } = sound;
-  if (!isMoving(table)) return hashRecipe(recipe);
+  const stacked = stackHashPart(sound.stack);
+  if (!isMoving(table)) {
+    return stacked ? hashText(`${canonicalRecipe(recipe)}${stacked}`) : hashRecipe(recipe);
+  }
   const { waves, path, curve, morph, motion } = table;
   const movement = [waves, path, curve.toFixed(4), morph, motion.toFixed(4)].join(',');
   const end = canonicalRecipe(endSound(recipe, style, table));
-  return hashText(`${canonicalRecipe(recipe)}|T${movement}|E${end}`);
+  return hashText(`${canonicalRecipe(recipe)}|T${movement}|E${end}${stacked}`);
 }

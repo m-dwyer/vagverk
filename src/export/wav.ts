@@ -17,11 +17,17 @@ export interface WavOptions {
 const BYTES_PER_SAMPLE: Record<SampleFormat, number> = { pcm16: 2, pcm24: 3, float32: 4 };
 const SMPL_SIZE = 60;
 
-export function encodeWav(mono: Float64Array, options: WavOptions): Uint8Array<ArrayBuffer> {
+/** A pair is left and right; one channel averages them. */
+export function encodeWav(
+  input: Float64Array | readonly [Float64Array, Float64Array],
+  options: WavOptions,
+): Uint8Array<ArrayBuffer> {
   const { sampleRate, format, channels, loop } = options;
+  const [left, right] = input instanceof Float64Array ? [input, input] : input;
+  const frames = left.length;
   const width = BYTES_PER_SAMPLE[format];
   const blockAlign = width * channels;
-  const dataSize = mono.length * blockAlign;
+  const dataSize = frames * blockAlign;
   const pad = dataSize % 2;
   const size = 44 + dataSize + pad + (loop ? 8 + SMPL_SIZE : 0);
   const bytes = new Uint8Array(size);
@@ -48,10 +54,10 @@ export function encodeWav(mono: Float64Array, options: WavOptions): Uint8Array<A
   u32(40, dataSize);
 
   let offset = 44;
-  for (let n = 0; n < mono.length; n++) {
-    const x = mono[n]!;
-    const clamped = Math.max(-1, Math.min(1, x));
+  for (let n = 0; n < frames; n++) {
     for (let c = 0; c < channels; c++) {
+      const x = channels === 1 ? (left[n]! + right[n]!) / 2 : (c === 0 ? left : right)[n]!;
+      const clamped = Math.max(-1, Math.min(1, x));
       if (format === 'float32') {
         view.setFloat32(offset, x, true);
       } else if (format === 'pcm16') {
@@ -78,7 +84,7 @@ export function encodeWav(mono: Float64Array, options: WavOptions): Uint8Array<A
     u32(body + 16, Math.min(0xffffffff, Math.max(0, fraction)));
     u32(body + 28, 1);
     u32(body + 44, loop.start ?? 0);
-    u32(body + 48, loop.end ?? mono.length - 1);
+    u32(body + 48, loop.end ?? frames - 1);
   }
 
   return bytes;

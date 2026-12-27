@@ -41,11 +41,11 @@ export function ExportPanel() {
     if (choice === 'custom') return [];
     return choice === 'both' ? ['digitakt2', 'tonverk'] : [choice];
   };
-  const buttonText = () => {
+  // Stacked loops and octave sets are not wavetables, so the table options do not apply.
+  const tableChoices = () => {
     const choice = studio.exportChoice();
-    if (choice === 'both') return 'Export both as ZIP';
-    if (!studio.moving()) return 'Export WAV';
-    return choice === 'digitakt2' ? 'Export chain' : 'Export wavetable';
+    if (!studio.moving() || studio.stacked() || choice === 'digitakt2') return false;
+    return !(choice === 'tonverk' && studio.octaveSet());
   };
   // The store raises a larger size back to 512 while stepping, so those cannot be picked.
   const waveSizes = () =>
@@ -135,11 +135,33 @@ export function ExportPanel() {
         </label>
       </Show>
 
-      <button type="button" class="button accent large" onClick={() => studio.exportNow()}>
-        {buttonText()}
+      <button
+        type="button"
+        class="button accent large"
+        disabled={studio.exporting()}
+        onClick={() => studio.exportNow()}
+      >
+        {studio.exportLabel()}
       </button>
 
-      <Show when={studio.moving() && studio.exportChoice() !== 'digitakt2'}>
+      <Show when={studio.exportChoice() === 'tonverk'}>
+        <label class="check" for="octave-set">
+          <input
+            type="checkbox"
+            id="octave-set"
+            name="octave-set"
+            aria-describedby="octave-set-help"
+            checked={studio.octaveSet()}
+            onChange={(e) => studio.setOctaveSet(e.currentTarget.checked)}
+          />
+          Octave set for the Multi Player
+        </label>
+        <p class="help" id="octave-set-help">
+          One file per octave, so high and low notes both stay clean.
+        </p>
+      </Show>
+
+      <Show when={tableChoices()}>
         <Select
           id="table-wave-size"
           label="Wave size"

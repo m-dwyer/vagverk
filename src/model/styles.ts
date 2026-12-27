@@ -1,5 +1,7 @@
 import type { Layer, ParamId, Recipe, SourceKind } from './recipe.ts';
 import { makeLayer, makeRecipe, NO_PINS } from './recipe.ts';
+import type { Stack } from './stack.ts';
+import { makeStack } from './stack.ts';
 import type { Table } from './table.ts';
 import { makeTable } from './table.ts';
 
@@ -143,7 +145,7 @@ export const STYLES: Record<StyleId, Style> = {
     label: 'Industrial',
     blurb: 'Folded, crushed and angry',
     midi: 36,
-    sources: ['saw', 'fm', 'noise', 'metal', 'sync'],
+    sources: ['saw', 'fm', 'noise', 'metal', 'sync', 'pulse'],
     ranges: {
       colour: [0.1, 0.9],
       ratio: [1, 9],
@@ -165,12 +167,14 @@ export interface FactoryPreset {
   style: StyleId;
   recipe: Recipe;
   table: Table;
+  stack: Stack;
 }
 
 interface PresetExtra {
   layers?: Partial<Layer>[];
   pins?: Record<number, number>;
   table?: Partial<Table>;
+  stack?: Partial<Stack>;
 }
 
 type PresetEntry = [string, StyleId, SourceKind, Partial<Record<ParamId, number>>, PresetExtra?];
@@ -281,6 +285,62 @@ const PRESET_TABLE: readonly PresetEntry[] = [
   ['Aah to Ooh', 'vocal', 'vowel', { colour: 0 }, { table: { motion: 1 } }],
   ['Boot Sequence', 'chip', 'chip', { colour: 0, bits: 0.4 }, { table: { motion: 1, waves: 16 } }],
   ['Meltdown', 'industrial', 'saw', { drive: 0.4, fold: 0.15 }, { table: { motion: 1 } }],
+  [
+    'Stacked Acid',
+    'acid',
+    'saw',
+    { drive: 0.2, cutoff: 0.6, reso: 0.6 },
+    { stack: { thick: 0.6 } },
+  ],
+  [
+    'Wide Floor',
+    'sub',
+    'triangle',
+    { drive: 0.2, sub: 0.4, cutoff: 0.45 },
+    { stack: { thick: 0.25, detune: 0.15, width: 0.4 } },
+  ],
+  [
+    'Dub Chord',
+    'stab',
+    'saw',
+    { cutoff: 0.55, drive: 0.15 },
+    { stack: { chord: 'min7', thick: 0.35 } },
+  ],
+  [
+    'Long Night',
+    'drone',
+    'organ',
+    { colour: 0.5, scatter: 0.4, cutoff: 0.7 },
+    { table: { motion: 0.8 }, stack: { thick: 0.5, seconds: 8, wander: 0.6 } },
+  ],
+  [
+    'Glass Fifths',
+    'metallic',
+    'metal',
+    { ratio: 3, colour: 0.6, cutoff: 0.8 },
+    { stack: { chord: 'fifth', thick: 0.4, seconds: 4, wander: 0.3 } },
+  ],
+  [
+    'Choir Pad',
+    'vocal',
+    'vowel',
+    { colour: 0.1 },
+    { table: { motion: 0.6 }, stack: { thick: 0.7, seconds: 4, wander: 0.3 } },
+  ],
+  [
+    'Arcade Chord',
+    'chip',
+    'pulse',
+    { colour: 0.2, bits: 0.5 },
+    { stack: { chord: 'major', thick: 0.15, seconds: 1 } },
+  ],
+  [
+    'Hoover',
+    'industrial',
+    'pulse',
+    { colour: 0.4, drive: 0.35, bend: 0.2 },
+    { table: { motion: 0.5 }, stack: { thick: 1, detune: 0.8, sweeps: 2 } },
+  ],
 ];
 
 export const FACTORY_PRESETS: readonly FactoryPreset[] = PRESET_TABLE.map(
@@ -296,6 +356,7 @@ export const FACTORY_PRESETS: readonly FactoryPreset[] = PRESET_TABLE.map(
       pins: NO_PINS.map((_, i) => extra?.pins?.[i + 1] ?? null),
     }),
     table: makeTable(extra?.table),
+    stack: makeStack(extra?.stack),
   }),
 );
 

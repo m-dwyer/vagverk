@@ -1,5 +1,6 @@
 import type { Ticker } from 'pixi.js';
 import { Application, Container, Graphics } from 'pixi.js';
+import { createLoop } from './loop.ts';
 import type { TerrainTable } from './terrain.ts';
 import { createTerrain } from './terrain.ts';
 
@@ -21,7 +22,8 @@ export interface Scope {
   update(frame: ScopeFrame): void;
   setTable(t: TerrainTable | null): void;
   setPosition(p: number): void;
-  setView(v: 'wave' | 'table'): void;
+  setPeaks(peaks: Float32Array | null): void;
+  setView(v: 'wave' | 'table' | 'loop'): void;
   setColours(c: ScopeColours): void;
   destroy(): void;
 }
@@ -52,6 +54,7 @@ function ease(shown: Float64Array, target: Float64Array, amount: number): boolea
 export async function createScope(
   host: HTMLElement,
   getPhase: () => number,
+  getLoopPhase: () => number,
   reducedMotion: boolean,
   initialColours: ScopeColours,
 ): Promise<Scope> {
@@ -75,8 +78,9 @@ export async function createScope(
   const trace = new Graphics();
   const playhead = new Graphics();
   const terrain = createTerrain(initialColours);
+  const loop = createLoop(initialColours);
   const root = new Container();
-  root.addChild(grid, bars, ghost, trace, playhead, terrain.container);
+  root.addChild(grid, bars, ghost, trace, playhead, terrain.container, loop.container);
   app.stage.addChild(root);
 
   let targetWave = new Float64Array(0);
@@ -93,7 +97,8 @@ export async function createScope(
   let width = 0;
   let height = 0;
   let destroyed = false;
-  let view: 'wave' | 'table' = 'wave';
+  let view: 'wave' | 'table' | 'loop' = 'wave';
+  let loopPhase = 0;
   let lastUpdate = Number.NEGATIVE_INFINITY;
 
   function strokeWave(
@@ -168,13 +173,18 @@ export async function createScope(
     }
 
     const showTable = view === 'table' && !terrain.empty;
-    const sounding = !showTable && !reducedMotion && getPhase() > 0;
+    const showLoop = view === 'loop' && !loop.empty;
+    const showWave = !showTable && !showLoop;
+    const nextLoopPhase = showLoop && !reducedMotion ? getLoopPhase() : 0;
+    const loopMoved = nextLoopPhase !== loopPhase;
+    loopPhase = nextLoopPhase;
+    const sounding = showWave && !reducedMotion && getPhase() > 0;
     if (sounding) dot = (dot + (dt / 1000) * DOT_CYCLES_PER_SECOND) % 1;
     const soundingChanged = sounding !== wasSounding;
     wasSounding = sounding;
 
     const waveViewMoving = waveMoving || barsMoving || ghostVisible || sounding;
-    const moving = (!showTable && waveViewMoving) || soundingChanged;
+    const moving = (showWave && waveViewMoving) || soundingChanged || loopMoved;
     if (!dirty && !resized && !moving) return;
     if (width <= 0 || height <= 0) return;
     dirty = false;
@@ -182,9 +192,11 @@ export async function createScope(
     if (resized || gridDirty) drawGrid();
     gridDirty = false;
     terrain.container.visible = showTable;
-    for (const layer of [grid, bars, ghost, trace, playhead]) layer.visible = !showTable;
-    if (showTable) {
-      terrain.draw(width, height);
+    loop.container.visible = showLoop;
+    for (const layer of [grid, bars, ghost, trace, playhead]) layer.visible = showWave;
+    if (!showWave) {
+      if (showTable) terrain.draw(width, height);
+      else loop.draw(width, height, loopPhase);
       app.render();
       return;
     }
@@ -231,6 +243,11 @@ export async function createScope(
       terrain.setPosition(p);
       dirty = true;
     },
+    setPeaks(peaks) {
+      if (destroyed) return;
+      loop.setPeaks(peaks);
+      dirty = true;
+    },
     setView(v) {
       view = v;
       dirty = true;
@@ -238,6 +255,7 @@ export async function createScope(
     setColours(c) {
       if (destroyed) return;
       terrain.setColours(c);
+      loop.setColours(c);
       colours = c;
       dirty = true;
       gridDirty = true;

@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show, useContext } from 'solid-js';
 import { download } from '../export/download.ts';
+import { isStacked } from '../model/stack.ts';
 import type { StyleId } from '../model/styles.ts';
 import { FACTORY_PRESETS, STYLE_IDS, STYLES } from '../model/styles.ts';
 import { isMoving } from '../model/table.ts';
@@ -13,6 +14,17 @@ function MovesMark() {
         <path d="M1 5C3 0 6 0 8 5s5 5 7 0" />
       </svg>
       <span class="visually-hidden"> moves</span>
+    </>
+  );
+}
+
+function LoopMark() {
+  return (
+    <>
+      <svg class="loop-mark" viewBox="0 0 16 10" aria-hidden="true">
+        <path d="M1 1.5h14M1 5h14M1 8.5h14" />
+      </svg>
+      <span class="visually-hidden"> loop</span>
     </>
   );
 }
@@ -101,6 +113,9 @@ export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
                 <Show when={isMoving(preset().table)}>
                   <MovesMark />
                 </Show>
+                <Show when={isStacked(preset().stack)}>
+                  <LoopMark />
+                </Show>
               </button>
               <button
                 type="button"
@@ -143,6 +158,9 @@ export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
                     {item().preset.name}
                     <Show when={isMoving(item().preset.table)}>
                       <MovesMark />
+                    </Show>
+                    <Show when={isStacked(item().preset.stack)}>
+                      <LoopMark />
                     </Show>
                   </button>
                 )}

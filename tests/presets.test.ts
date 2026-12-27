@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRecipe } from '../src/model/recipe.ts';
+import { makeStack, NO_STACK } from '../src/model/stack.ts';
 import { makeTable, NO_TABLE } from '../src/model/table.ts';
 import type { UserPreset } from '../src/state/presets.ts';
 import {
@@ -23,6 +24,7 @@ function preset(id: string, name = `Preset ${id}`): UserPreset {
     recipe: makeRecipe({ source: 'pulse', params: { drive: 0.3 } }),
     locks: [],
     table: NO_TABLE,
+    stack: NO_STACK,
   };
 }
 
@@ -33,6 +35,14 @@ describe('presets', () => {
     const { table: _, ...old } = preset('b');
     const json = JSON.stringify({ app: 'vagverk', version: 1, presets: [old] });
     expect(parsePresets(json)[0]?.table).toEqual(NO_TABLE);
+  });
+
+  it('round trips a stack and reads a missing one as none', () => {
+    const stacked = { ...preset('a'), stack: makeStack({ thick: 0.5, chord: 'min7', seconds: 4 }) };
+    expect(parsePresets(serialisePresets([stacked]))).toEqual([stacked]);
+    const { stack: _, ...old } = preset('b');
+    const json = JSON.stringify({ app: 'vagverk', version: 1, presets: [old] });
+    expect(parsePresets(json)[0]?.stack).toEqual(NO_STACK);
   });
 
   it('round trips through serialise and parse', () => {

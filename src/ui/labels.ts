@@ -1,5 +1,33 @@
+import type { FxEffect } from '../audio/fx.ts';
 import type { ParamId, SourceKind } from '../model/recipe.ts';
 import { PARAM_SPECS } from '../model/recipe.ts';
+import type { ChordId } from '../model/stack.ts';
+
+export const CHORD_LABELS: Record<ChordId, string> = {
+  none: 'None',
+  octave: 'Octave',
+  fifth: 'Fifth',
+  power: 'Power',
+  minor: 'Minor',
+  major: 'Major',
+  sus4: 'Sus4',
+  min7: 'Minor 7',
+  maj7: 'Major 7',
+  min9: 'Minor 9',
+};
+
+export const FX_EFFECT_LABELS: Record<FxEffect, string> = {
+  none: 'None',
+  drive: 'Drive',
+  folder: 'Folder',
+  crush: 'Crush',
+  comb: 'Comb',
+  bank: 'Filterbank',
+  phaser: 'Phaser',
+  chorus: 'Chorus',
+  delay: 'Delay',
+  reverb: 'Reverb',
+};
 
 export const SOURCE_LABELS: Record<SourceKind, string> = {
   sine: 'Sine',
@@ -45,7 +73,7 @@ export function usesRatio(kind: SourceKind): boolean {
   return kind === 'fm' || kind === 'metal';
 }
 
-function formatHz(hz: number): string {
+export function formatHz(hz: number): string {
   return hz >= 999.5 ? `${(hz / 1000).toFixed(1)} kHz` : `${Math.round(hz)} Hz`;
 }
 

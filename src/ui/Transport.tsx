@@ -99,6 +99,9 @@ export function Transport() {
           value={studio.volume()}
           onInput={(v) => studio.setVolume(v)}
         />
+        <Show when={studio.fx().on}>
+          <span class="fx-mark">FX</span>
+        </Show>
       </div>
     </div>
   );

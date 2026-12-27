@@ -5,6 +5,7 @@ import { HarmonicEditor } from './HarmonicEditor.tsx';
 import { LayerList } from './LayerList.tsx';
 import { Movement } from './Movement.tsx';
 import { LockButton, ParamSlider } from './ParamSlider.tsx';
+import { StackSection } from './StackSection.tsx';
 
 const SHAPE: readonly ParamId[] = ['sync', 'bend', 'asym', 'drive', 'fold', 'clip', 'rectify'];
 const TONE: readonly ParamId[] = [
@@ -40,6 +41,7 @@ export function Deep() {
     <Show when={studio.mode() === 'deep'}>
       <div class="deep">
         <Movement />
+        <StackSection />
         <section class="section">
           <div class="section-head">
             <h2 class="section-title">Layers</h2>

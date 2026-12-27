@@ -3,6 +3,7 @@ import { displayNote, midiToHz } from '../model/pitch.ts';
 import { StudioContext } from '../state/studio.ts';
 import type { Scope, ScopeFrame } from '../viz/scope.ts';
 import { createScope } from '../viz/scope.ts';
+import { CHORD_LABELS } from './labels.ts';
 import { readScopeColours } from './look.ts';
 
 function tuning(cents: number): string {
@@ -17,12 +18,17 @@ export function Display() {
   let latest: ScopeFrame | undefined;
   let latestTable: { count: number; shapes: Float32Array } | null = null;
   let latestPosition = 0;
-  let latestView: 'wave' | 'table' = 'wave';
+  let latestPeaks: Float32Array | null = null;
+  let latestView: 'wave' | 'table' | 'loop' = 'wave';
 
   // An auditioned variation is a single wave, whatever the document is doing.
   const movement = createMemo(() => studio.moving() && studio.variations.auditioned() === null);
   const tableView = createMemo(
     () => movement() && studio.view() === 'table' && studio.terrain() !== null,
+  );
+  const stacked = createMemo(() => studio.stacked() && studio.variations.auditioned() === null);
+  const loopView = createMemo(
+    () => stacked() && studio.view() === 'loop' && studio.loopPeaks() !== null,
   );
 
   function drag(event: PointerEvent) {
@@ -35,19 +41,23 @@ export function Display() {
   onSettled(() => {
     let disposed = false;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    void createScope(host, studio.phase, reducedMotion, readScopeColours()).then((created) => {
-      if (disposed) {
-        created.destroy();
-        return;
-      }
-      scope = created;
-      // The look may have changed while the scope was starting.
-      created.setColours(readScopeColours());
-      created.setTable(latestTable);
-      created.setPosition(latestPosition);
-      created.setView(latestView);
-      if (latest) created.update(latest);
-    });
+    const colours = readScopeColours();
+    void createScope(host, studio.phase, studio.loopPhase, reducedMotion, colours).then(
+      (created) => {
+        if (disposed) {
+          created.destroy();
+          return;
+        }
+        scope = created;
+        // The look may have changed while the scope was starting.
+        created.setColours(readScopeColours());
+        created.setTable(latestTable);
+        created.setPosition(latestPosition);
+        created.setPeaks(latestPeaks);
+        created.setView(latestView);
+        if (latest) created.update(latest);
+      },
+    );
     return () => {
       disposed = true;
       scope?.destroy();
@@ -80,7 +90,15 @@ export function Display() {
   );
 
   createEffect(
-    () => (tableView() ? 'table' : 'wave'),
+    () => studio.loopPeaks(),
+    (peaks) => {
+      latestPeaks = peaks;
+      scope?.setPeaks(peaks);
+    },
+  );
+
+  createEffect(
+    () => (loopView() ? 'loop' : tableView() ? 'table' : 'wave'),
     (view) => {
       latestView = view;
       scope?.setView(view);
@@ -97,10 +115,22 @@ export function Display() {
   const readout = () => {
     const { midi } = studio.heard();
     const pitch = [displayNote(midi), `MIDI ${midi}`, `${midiToHz(midi).toFixed(1)} Hz`];
+    const end = movement() && studio.side() === 'end' ? ['End sound'] : [];
+    if (stacked()) {
+      const { seconds, chord, thick, voices } = studio.doc().stack;
+      const count = thick > 0 ? voices : 1;
+      return [
+        ...end,
+        `${seconds} s loop`,
+        ...(chord === 'none' ? [] : [CHORD_LABELS[chord]]),
+        `${count} ${count === 1 ? 'voice' : 'voices'}`,
+        ...pitch,
+      ].join(' · ');
+    }
     if (movement()) {
       const { waves } = studio.doc().table;
       return [
-        ...(studio.side() === 'end' ? ['End sound'] : []),
+        ...end,
         `Wave ${Math.round(studio.position() * (waves - 1)) + 1} of ${waves}`,
         ...pitch,
       ].join(' · ');
@@ -122,9 +152,11 @@ export function Display() {
         class="display-canvas"
         role="img"
         aria-label={
-          tableView()
-            ? `Wavetable: ${studio.heard().source}, ${studio.doc().table.waves} waves`
-            : `Waveform: ${studio.heard().source}, ${displayNote(studio.heard().midi)}`
+          loopView()
+            ? `Loop: ${studio.heard().source}, ${studio.doc().stack.seconds} ${studio.doc().stack.seconds === 1 ? 'second' : 'seconds'}`
+            : tableView()
+              ? `Wavetable: ${studio.heard().source}, ${studio.doc().table.waves} waves`
+              : `Waveform: ${studio.heard().source}, ${displayNote(studio.heard().midi)}`
         }
         style={tableView() ? 'touch-action: pan-y' : ''}
         ref={(el) => {

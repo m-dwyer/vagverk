@@ -1,14 +1,18 @@
 import { strToU8, zipSync } from 'fflate';
 import { renderLoop } from '../dsp/render.ts';
+import type { LongLoop } from '../dsp/stack.ts';
+import { renderLong } from '../dsp/stack.ts';
 import { displayNote, midiToHz } from '../model/pitch.ts';
 import type { Recipe } from '../model/recipe.ts';
+import { isStacked, NO_STACK } from '../model/stack.ts';
 import type { Sound } from '../model/table.ts';
 import { isMoving } from '../model/table.ts';
 import { fileStem } from './naming.ts';
+import { encodeLong, stackFormat, stackStem } from './stack.ts';
 import type { TableOptions, TableTarget } from './table.ts';
 import { DEFAULT_TABLE_OPTIONS, encodeWaves, soundWaves, tableStem } from './table.ts';
 import type { ExportFormat, Target } from './targets.ts';
-import { TARGETS, tableSetup } from './targets.ts';
+import { loopSetup, TARGETS, tableSetup } from './targets.ts';
 import { encodeWav } from './wav.ts';
 
 export interface ExportFile {
@@ -89,8 +93,12 @@ function packLabel(label: string): string {
   return cleaned || 'sounds';
 }
 
+function stackedSound(item: PackItem): Sound | null {
+  return item.sound && isStacked(item.sound.stack ?? NO_STACK) ? item.sound : null;
+}
+
 function movingSound(item: PackItem): Sound | null {
-  return item.sound && isMoving(item.sound.table) ? item.sound : null;
+  return item.sound && !stackedSound(item) && isMoving(item.sound.table) ? item.sound : null;
 }
 
 interface PackOutput {
@@ -117,6 +125,15 @@ function tableSetupLines(items: readonly PackItem[], targets: readonly Target[])
   );
 }
 
+function loopSetupLines(items: readonly PackItem[], targets: readonly Target[]): string[] {
+  if (!items.some(stackedSound)) return [];
+  return targets.flatMap((target) => [
+    '',
+    `${target.label}, loops`,
+    ...loopSetup(target.id).map((step, i) => `${i + 1}. ${step}`),
+  ]);
+}
+
 export function exportPack(
   items: readonly PackItem[],
   format: PackFormat,
@@ -137,17 +154,27 @@ export function exportPack(
   const entries: Record<string, Uint8Array> = {};
   const sounds = items.map((item) => {
     const { recipe, name } = item;
+    const stacked = stackedSound(item);
+    const loops = new Map<string, LongLoop>();
     const sound = movingSound(item);
     const tones = sound ? soundWaves(sound) : [];
     const stems = new Set<string>();
     let cents: number | null = null;
     for (const output of outputs) {
-      const stem = uniqueStem(
-        sound ? tableStem(sound, output.target, tableOptions) : fileStem(recipe),
-        output.seen,
-      );
+      let base: string;
+      if (stacked) base = stackStem(stacked);
+      else if (sound) base = tableStem(sound, output.target, tableOptions);
+      else base = fileStem(recipe);
+      const stem = uniqueStem(base, output.seen);
       stems.add(stem);
-      if (sound) {
+      if (stacked) {
+        const format = stackFormat(output.target, output.format);
+        const key = `${format.sampleRate}|${format.level}`;
+        const loop = loops.get(key) ?? renderLong(stacked, format.sampleRate, format.level);
+        loops.set(key, loop);
+        entries[`${output.prefix}${stem}.wav`] = encodeLong(loop, stacked.recipe.midi, format);
+        cents = loop.plan.cents;
+      } else if (sound) {
         const { midi } = sound.recipe;
         const encoded = encodeWaves(tones, midi, output.target, tableOptions, output.format);
         entries[`${output.prefix}${stem}.wav`] = encoded.bytes;
@@ -164,10 +191,11 @@ export function exportPack(
       ...(cents === null ? [] : [`${cents.toFixed(1)} cents`]),
     ].join(' · ');
   });
-  const still = items.some((item) => !movingSound(item));
+  const still = items.some((item) => !movingSound(item) && !stackedSound(item));
   const readme = [
     ...sounds,
     ...(still ? setupLines(targets) : []),
+    ...loopSetupLines(items, targets),
     ...tableSetupLines(items, targets),
     '',
   ];

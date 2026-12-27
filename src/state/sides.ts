@@ -1,5 +1,7 @@
 import type { Recipe } from '../model/recipe.ts';
 import { makeRecipe } from '../model/recipe.ts';
+import type { Stack } from '../model/stack.ts';
+import { makeStack } from '../model/stack.ts';
 import type { Table } from '../model/table.ts';
 import { endSound, isMoving, makeTable } from '../model/table.ts';
 import type { Doc } from './studio.ts';
@@ -36,6 +38,13 @@ export function writeTable(doc: Doc, patch: Partial<Table>): Doc {
     table.morph === old.morph &&
     (patch.end === undefined || patch.end === old.end);
   return unchanged ? doc : { ...doc, table };
+}
+
+export function writeStack(doc: Doc, patch: Partial<Stack>): Doc {
+  const old = doc.stack;
+  const stack = makeStack({ ...old, ...patch });
+  const unchanged = (Object.keys(stack) as (keyof Stack)[]).every((key) => stack[key] === old[key]);
+  return unchanged ? doc : { ...doc, stack };
 }
 
 export function writeMidi(doc: Doc, midi: number): Doc {

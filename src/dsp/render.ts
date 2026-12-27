@@ -119,6 +119,13 @@ function clipWave(x: Float64Array, clip: number): void {
   for (let i = 0; i < x.length; i++) x[i] = Math.min(t, Math.max(-t, x[i]!)) / t;
 }
 
+/** Nothing but a constant: a two-level wave can have both levels shaped onto one value. */
+function isFlat(x: Float64Array): boolean {
+  const copy = x.slice();
+  removeMean(copy);
+  return peakOf(copy) < 1e-6;
+}
+
 function shapeWave(x: Float64Array, q: Params): void {
   if (q.drive !== 0 || q.asym !== 0) {
     const g = 1 + 24 * q.drive ** 2;
@@ -134,15 +141,23 @@ function shapeWave(x: Float64Array, q: Params): void {
   if (q.fold !== 0) {
     const amount = (Math.PI / 2) * (1 + 6 * q.fold);
     const w = Math.min(1, 10 * q.fold);
+    const before = x.slice();
     for (let i = 0; i < x.length; i++) x[i] = x[i]! + (Math.sin(amount * x[i]!) - x[i]!) * w;
+    if (isFlat(x)) x.set(before);
   }
 
-  if (q.clip !== 0) clipWave(x, q.clip);
+  if (q.clip !== 0) {
+    const before = x.slice();
+    clipWave(x, q.clip);
+    if (isFlat(x)) x.set(before);
+  }
 
   if (q.rectify !== 0) {
+    const before = x.slice();
     for (let i = 0; i < x.length; i++) {
       x[i] = x[i]! + (2 * Math.abs(x[i]!) - 1 - x[i]!) * q.rectify;
     }
+    if (isFlat(x)) x.set(before);
   }
   removeMean(x);
   peakNormalise(x);

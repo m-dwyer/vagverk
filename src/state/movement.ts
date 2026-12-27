@@ -14,7 +14,6 @@ import { endSound } from '../model/table.ts';
 import type { ScopeFrame } from '../viz/scope.ts';
 
 export type Scan = 'off' | 'slow' | 'fast';
-export type View = 'wave' | 'table';
 
 const SCAN_RATES: Record<Scan, number> = { off: 0, slow: 0.15, fast: 1 };
 const SCANS: readonly Scan[] = ['off', 'slow', 'fast'];
@@ -65,7 +64,6 @@ export function createMovement(deps: MovementDeps) {
   const [data, setData] = createSignal<TableData | null>(null);
   const [position, setPositionValue] = createSignal(0);
   const [scan, setScanValue] = createSignal<Scan>(deps.scan);
-  const [view, setView] = createSignal<View>('table');
   const [tableOptions, setTableOptionsValue] = createSignal<TableOptions>(deps.tableOptions);
   // Kept beside the signal, so that late positions from the player are dropped at once.
   let currentScan = deps.scan;
@@ -146,8 +144,6 @@ export function createMovement(deps: MovementDeps) {
     },
     scan,
     setScan,
-    view,
-    setView,
     tableOptions,
     setTableOptions(patch: Partial<TableOptions>) {
       setTableOptionsValue((old) => fitTableOptions({ ...old, ...patch }));
