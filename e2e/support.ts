@@ -78,6 +78,11 @@ export async function choose(page: Page, id: string) {
   await page.locator(`[id="${id}"]`).evaluate((element) => (element as HTMLElement).click());
 }
 
+export async function chooseKind(page: Page, kind: 'single' | 'wavetable' | 'loop') {
+  await choose(page, `kind-${kind}`);
+  await expect(page.locator(`#kind-${kind}`)).toBeChecked();
+}
+
 export async function pickTarget(page: Page, target: 'digitakt2' | 'tonverk' | 'both' | 'custom') {
   await choose(page, `export-${target}`);
   await expect(page.locator(`#export-${target}`)).toBeChecked();

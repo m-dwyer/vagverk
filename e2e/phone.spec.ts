@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { choose, expect, fileName, overflow, readout, setSlider, test } from './support.ts';
+import {
+  choose,
+  chooseKind,
+  expect,
+  fileName,
+  overflow,
+  readout,
+  setSlider,
+  test,
+} from './support.ts';
 
 test.use({ viewport: { width: 360, height: 800 } });
 
@@ -12,6 +21,7 @@ async function expectNoOverflow(page: Page) {
 }
 
 async function everythingOn(page: Page) {
+  await chooseKind(page, 'loop');
   await setSlider(page, 'macro-motion', 0.6);
   await setSlider(page, 'macro-thick', 0.6);
   await choose(page, 'fx-on');

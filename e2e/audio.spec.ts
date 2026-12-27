@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { choose, expect, measure, pickTarget, readout, setSlider, test } from './support.ts';
+import {
+  choose,
+  chooseKind,
+  expect,
+  measure,
+  pickTarget,
+  readout,
+  setSlider,
+  test,
+} from './support.ts';
 
 test.use({ tap: true });
 
@@ -13,6 +22,7 @@ async function above(page: Page, note: number[], others: number[]): Promise<numb
 
 async function startTable(page: Page) {
   await pickTarget(page, 'tonverk');
+  await chooseKind(page, 'wavetable');
   await setSlider(page, 'macro-motion', 1);
   await expect(readout(page)).toContainText('of 64', { timeout: 30_000 });
   // The playing table is rendered in a worker, with nothing on the page to show it is ready.

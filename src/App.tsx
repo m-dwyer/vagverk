@@ -8,6 +8,7 @@ import { Footer } from './ui/Footer.tsx';
 import { FxFit } from './ui/FxFit.tsx';
 import { Header } from './ui/Header.tsx';
 import { Hits } from './ui/Hits.tsx';
+import { Kind } from './ui/Kind.tsx';
 import { Macros } from './ui/Macros.tsx';
 import { MovementBar } from './ui/MovementBar.tsx';
 import { Notice } from './ui/Notice.tsx';
@@ -40,6 +41,7 @@ export function App() {
   const studio = createStudio(browserStorage());
   const [presetsOpen, setPresetsOpen] = createSignal(false);
   const [saveOpen, setSaveOpen] = createSignal(false);
+  const [help, setHelp] = createSignal(false);
 
   onSettled(() => installShortcuts(studio, () => setSaveOpen(true)));
   onSettled(() => {
@@ -52,11 +54,25 @@ export function App() {
   return (
     <StudioContext value={studio}>
       <main class={['app', { 'app-deep': studio.mode() === 'deep' }]}>
-        <Header onPresets={() => setPresetsOpen(true)} onSave={() => setSaveOpen(true)} />
+        <Header
+          onPresets={() => setPresetsOpen(true)}
+          onSave={() => setSaveOpen(true)}
+          help={help()}
+          onHelp={() => setHelp((on) => !on)}
+        />
+        <div class={['help-line', { 'help-line-on': help() }]}>
+          <p role="status">{help() ? 'Tap a control to see what it does.' : ''}</p>
+          <Show when={help()}>
+            <button type="button" class="button help-done" onClick={() => setHelp(false)}>
+              Done
+            </button>
+          </Show>
+        </div>
         <Show
           when={studio.mode() === 'hits'}
           fallback={
             <>
+              <Kind />
               <Display />
               <MovementBar />
               <Styles />
@@ -90,7 +106,7 @@ export function App() {
       </main>
       <PresetsDialog open={presetsOpen()} onClose={() => setPresetsOpen(false)} />
       <SaveDialog open={saveOpen()} onClose={() => setSaveOpen(false)} />
-      <Tips />
+      <Tips help={help()} />
     </StudioContext>
   );
 }

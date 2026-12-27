@@ -1,6 +1,6 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { exportSingle } from '../src/export/pack.ts';
+import { exportSingle, uniqueStem } from '../src/export/pack.ts';
 import type { TableOptions } from '../src/export/table.ts';
 import {
   DEFAULT_TABLE_OPTIONS,
@@ -42,11 +42,21 @@ describe('table names', () => {
     expect(tableStem(sound, 'digitakt2', small)).toMatch(/^C3-m36_saw-[a-z]+_ch64_[0-9A-F]{4}$/);
     for (const target of ['tonverk', 'custom'] as const) {
       expect(tableStem(sound, target, DEFAULT_TABLE_OPTIONS)).toMatch(
-        /^saw-[a-z]+_tbl_[0-9A-F]{4}$/,
+        /^saw-[a-z]+_tbl_[0-9A-F]{4}_wt2048$/,
       );
       expect(tableStem(sound, target, small)).toMatch(/^saw-[a-z]+_tbl_[0-9A-F]{4}_wt512$/);
       expect(tableStem(sound, target, stepped)).toMatch(/^saw-[a-z]+_tbl_[0-9A-F]{4}_wt512r$/);
     }
+  });
+
+  it('numbers a repeated name before the wave size', () => {
+    const seen = new Map<string, number>();
+    for (const stem of ['a_tbl_0000_wt2048', 'a_tbl_0000_wt512r', 'a']) {
+      expect(uniqueStem(stem, seen)).toBe(stem);
+    }
+    expect(uniqueStem('a_tbl_0000_wt2048', seen)).toBe('a_tbl_0000-2_wt2048');
+    expect(uniqueStem('a_tbl_0000_wt512r', seen)).toBe('a_tbl_0000-2_wt512r');
+    expect(uniqueStem('a', seen)).toBe('a-2');
   });
 
   it('limits stepped tables to 512 samples', () => {

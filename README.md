@@ -21,12 +21,17 @@ Then open the address it prints, usually `http://localhost:5173`.
 
 ## Making a sound
 
-1. Pick a **style**, or load one of the 48 factory presets.
-2. Shape it with the sliders: **Bright**, **Dirt**, **Body** and **Twist**.
-3. Raise **Motion** to make it move, or **Thick** to stack it into a wide stereo loop.
+1. Pick a **style**, or load one of the 48 factory presets. **New** starts again from a plain wave.
+2. Answer **What do you want to make?**
+   - **Single wave**: one steady tone.
+   - **Wavetable**: a tone that changes as you move through it.
+   - **Loop**: a wide sound or a chord.
+3. Shape it with the sliders: **Bright**, **Dirt**, **Body** and **Twist**. A wavetable also has **Motion**. A loop has **Motion** and **Thick**.
 4. Choose your device and export.
 
-**Randomise** gives you a new idea each time. **Make 12 variations** gives you a grid to listen through: keep the ones you like and export them together.
+A preset or a link picks the right choice for you. On a touch screen, tap **?** and then tap any control to see what it does.
+
+**Randomise** gives you a new idea each time. **Make 12 variations** gives you a grid to listen through: keep the ones you like and export them together. They export as what you are making: single waves, wavetables or loops. Single waves can also go into one chain.
 
 **Copy link** copies a link that opens the sound in the app. The sound is in the link itself and nothing is uploaded.
 
@@ -48,11 +53,11 @@ sin(2pi*x + 6*m*sin(4pi*x))
 
 ### Motion
 
-With Motion up, a sound travels from its start to an end sound. Vågverk picks an end that suits the style, or you can switch **Edit** to **End** and shape it with the same controls.
+In a wavetable, and in a loop with Motion up, the sound travels from its start to an end sound. Vågverk picks an end that suits the style, or you can switch **Edit** to **End** and shape it with the same controls.
 
 ### Thick and chords
 
-Thick stacks up to nine detuned voices into a loop of 1 to 8 seconds that repeats without a click. Add a chord for a whole stab in one sample. With Motion as well, the sound travels inside the loop.
+A loop stacks up to nine detuned voices into 1 to 8 seconds that repeat without a click. Thick sets how loud and wide the extra voices are. Add a chord for a whole stab in one sample. With Motion as well, the sound travels inside the loop.
 
 ### Shape it for, and Preview through effects
 
@@ -60,13 +65,13 @@ Thick stacks up to nine detuned voices into a loop of 1 to 8 seconds that repeat
 
 ## What it exports
 
-| Sound                 | Digitakt II                                   | Tonverk                                                |
-| --------------------- | --------------------------------------------- | ------------------------------------------------------ |
-| Single wave           | Oneshot, forward loop                         | Single Player, forward loop                            |
-| With Motion           | Chain of up to 64 slices for the Grid machine | Wavetable for Wavefinder and Waveswarmer               |
-| With Thick or a chord | Stereo loop for Oneshot                       | Stereo loop for Single Player or Grainer               |
-| Octave set            | –                                             | One file per octave with an SFZ file, for Multi Player |
-| Hit or kit            | Separate files, or one file of equal slices   | Separate files, or one file of equal slices            |
+| Sound       | Digitakt II                                   | Tonverk                                                |
+| ----------- | --------------------------------------------- | ------------------------------------------------------ |
+| Single wave | Oneshot, forward loop                         | Single Player, forward loop                            |
+| Wavetable   | Chain of up to 64 slices for the Grid machine | Wavetable for Wavefinder and Waveswarmer               |
+| Loop        | Stereo loop for Oneshot                       | Stereo loop for Single Player or Grainer               |
+| Octave set  | –                                             | One file per octave with an SFZ file, for Multi Player |
+| Hit or kit  | Separate files, or one file of equal slices   | Separate files, or one file of equal slices            |
 
 Digitakt II files are 48 kHz, 16-bit. Tonverk files are 48 kHz, 32-bit float. **Custom** offers 44.1 to 96 kHz, 16-bit, 24-bit or 32-bit float, mono or stereo (hits are always mono). The app shows the setup steps for the device you choose.
 
@@ -79,14 +84,16 @@ For example `C3-m36_saw-fold_sc_7F3A.wav`:
 - `sc`: the kind of file
 - `7F3A`: an ID computed from the whole sound, so different sounds get different names
 
-| Code   | Kind                                                                                                                                                |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sc`   | Single cycle                                                                                                                                        |
-| `ch64` | Chain of 64 slices                                                                                                                                  |
-| `tbl`  | Wavetable. It has no note, because the machine sets the pitch. A `_wt512` ending gives the wave size, and `_wt512r` turns off gliding between waves |
-| `lp`   | Loop                                                                                                                                                |
-| `oct`  | Octave set                                                                                                                                          |
-| `hit`  | Drum hit                                                                                                                                            |
+| Code   | Kind                                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `sc`   | Single cycle                                                                                                                          |
+| `ch64` | Chain of 64 slices                                                                                                                    |
+| `tbl`  | Wavetable. It has no note, because the machine sets the pitch. The name always ends in `_wt` and the wave size, for example `_wt2048` |
+| `lp`   | Loop                                                                                                                                  |
+| `oct`  | Octave set                                                                                                                            |
+| `hit`  | Drum hit                                                                                                                              |
+
+An `r` after the wave size, as in `_wt512r`, turns off gliding between waves. You may rename the rest of a wavetable file, but keep this ending: the Tonverk needs it.
 
 Files that hold several notes or sounds are named differently: octave sets start with the note letter only (`C_saw-fold_oct_7F3A`), and mixed chains and kits have `mix` or `kit` in place of the wave (`C3-m36_mix_ch8_7F3A`, `kit_ch8_7F3A`).
 

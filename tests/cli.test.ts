@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   truncateSync,
   writeFileSync,
@@ -266,6 +267,20 @@ describe('check', () => {
     expect(found).toContain(`${second}: Silent.`);
     expect(found).toContain(`${third}: Missing.`);
     expect(found).toContain('extra.txt: Not listed in sounds.json.');
+  });
+
+  it('finds a wavetable that does not divide into the size in its name', () => {
+    make('set.json', '--out', 'missized');
+    const made = manifest(at('missized'));
+    const table = made.audio.find((a) => a.kind === 'table' && a.path.startsWith('Tonverk/'))!;
+    const renamed = table.path.replace(/_wt2048\.wav$/, '_wt3000.wav');
+    renameSync(at('missized', table.path), at('missized', renamed));
+    made.files[made.files.indexOf(table.path)] = renamed;
+    table.path = renamed;
+    writeFileSync(at('missized', 'sounds.json'), JSON.stringify(made));
+    expect(checkSounds('missized', root).problems).toEqual([
+      { file: renamed, message: 'Length 8192 is not a multiple of the wave size 3000.' },
+    ]);
   });
 });
 

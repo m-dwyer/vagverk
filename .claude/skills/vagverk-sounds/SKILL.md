@@ -164,8 +164,9 @@ tell them to set it on the device and build the rhythm there. Do not say a loop 
 - Not yet confirmed on hardware, so say so when it matters: which key plays a sample at its
   original pitch, whether loop points stored in a WAV are used, and how cleanly very short loops
   play.
-- `_wt<N>` in a Tonverk file name sets the wave size and a final `r` turns interpolation off. Do not
-  rename files to include `_wt`. Tonverk needs at least 96 samples.
+- Every Tonverk wavetable name ends in `_wt<size>`, which sets the wave size, with a final `r` for
+  no gliding (interpolation off). People may rename the rest but must keep that ending. Do not add
+  `_wt` to other names. Tonverk needs at least 96 samples.
 
 ## Safety
 

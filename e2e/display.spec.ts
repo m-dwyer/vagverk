@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { choose, expect, readout, reload, setSlider, test } from './support.ts';
+import { choose, chooseKind, expect, readout, reload, setSlider, test } from './support.ts';
 
 /** Where the playhead dot is, as a percentage of the display's width, or null when not found. */
 async function playhead(page: Page): Promise<number | null> {
@@ -151,6 +151,7 @@ test.describe('after a lost graphics context', () => {
   test.use({ ignoreConsole: /context (was )?(lost|restored)|CONTEXT_LOST/i });
 
   test('all three views look as they did', async ({ app }) => {
+    await chooseKind(app, 'loop');
     await setSlider(app, 'macro-motion', 0.8);
     await setSlider(app, 'macro-thick', 0.5);
     await expect(app.locator('#view-loop')).toBeChecked();
@@ -179,6 +180,7 @@ test.describe('after a lost graphics context', () => {
 
 test('fast scanning in the wave view leaves the page answering', async ({ app }) => {
   await app.locator('.play').click();
+  await chooseKind(app, 'wavetable');
   await setSlider(app, 'macro-motion', 1);
   await expect(readout(app)).toContainText('of 64', { timeout: 30_000 });
   await choose(app, 'scan-fast');

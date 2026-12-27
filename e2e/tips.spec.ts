@@ -1,6 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
 import { TIPS } from '../src/ui/tips.ts';
-import { centre, choose, expect, fileName, setSlider, test } from './support.ts';
+import {
+  centre,
+  choose,
+  chooseKind,
+  expect,
+  fileName,
+  overflow,
+  setSlider,
+  test,
+} from './support.ts';
 
 const tip = (page: Page) => page.locator('#tip');
 
@@ -74,6 +83,7 @@ test('no element has a title, and every control has a tip', async ({ app }) => {
     await expect(app.locator('[title]')).toHaveCount(0);
     expect(await untipped(app)).toEqual([]);
   };
+  await chooseKind(app, 'loop');
   await setSlider(app, 'macro-motion', 0.6);
   await setSlider(app, 'macro-thick', 0.6);
   await choose(app, 'fx-on');
@@ -105,6 +115,66 @@ test.describe('on a narrow screen', () => {
       expect(box.x).toBeGreaterThanOrEqual(8);
       expect(box.x + box.width).toBeLessThanOrEqual(352);
     }
+  });
+});
+
+test('there is no help button with a mouse', async ({ app }) => {
+  await expect(app.locator('.help-button')).toBeHidden();
+});
+
+test.describe('help mode on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  // A tap by position: with help on, sliders and selects let the touch through to their box.
+  async function tapOn(page: Page, target: Locator, across = 0.5) {
+    await centre(target);
+    await page.waitForTimeout(100);
+    const box = (await target.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width * across, box.y + box.height / 2);
+  }
+
+  test('a tap explains a control and does not operate it', async ({ app }) => {
+    const help = app.getByRole('button', { name: 'Help', exact: true });
+    const line = app.locator('.help-line [role="status"]');
+    await expect(help).toBeVisible();
+    await help.tap();
+    await expect(help).toHaveAttribute('aria-pressed', 'true');
+    await expect(line).toHaveText('Tap a control to see what it does.');
+
+    const name = await fileName(app).innerText();
+    const dirt = app.locator('#macro-dirt');
+    const value = await dirt.inputValue();
+    await tapOn(app, dirt, 0.85);
+    await expect(tip(app)).toHaveText(TIPS.dirt);
+    await expect(dirt).toHaveValue(value);
+    await tapOn(app, app.locator('label[for="style-drone"]'));
+    await expect(tip(app)).toHaveText(TIPS['style-drone']);
+    const key = app.locator('#pitch-key');
+    await tapOn(app, key);
+    await expect(tip(app)).toHaveText(TIPS.key);
+    await expect(key).not.toBeFocused();
+    await tapOn(app, app.getByRole('button', { name: 'Randomise', exact: true }));
+    await expect(tip(app)).toHaveText(TIPS.randomise);
+    await expect(fileName(app)).toHaveText(name);
+
+    await tapOn(app, app.locator('#macro-twist'));
+    await expect(tip(app)).toHaveText(TIPS.twist);
+    const done = app.getByRole('button', { name: 'Done', exact: true });
+    expect(await app.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await expect(done).toBeInViewport();
+    await done.tap();
+    await expect(done).toHaveCount(0);
+    await expect(help).toHaveAttribute('aria-pressed', 'false');
+    await expect(line).toHaveText('');
+    await expect(tip(app)).toBeHidden();
+    await app.locator('label[for="style-drone"]').tap();
+    await expect(fileName(app)).not.toHaveText(name);
+  });
+
+  test('the header fits a narrower screen with help on', async ({ app }) => {
+    await app.setViewportSize({ width: 360, height: 800 });
+    await app.getByRole('button', { name: 'Help', exact: true }).tap();
+    await expect.poll(() => overflow(app)).toBeLessThanOrEqual(0);
   });
 });
 

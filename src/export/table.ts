@@ -48,8 +48,7 @@ function waveShape(midi: number, target: TableTarget, options: TableOptions) {
 
 function tableSuffix(options: TableOptions): string {
   const { waveSize, stepped } = fitTableOptions(options);
-  if (stepped) return `_wt${waveSize}r`;
-  return waveSize === 2048 ? '' : `_wt${waveSize}`;
+  return `_wt${waveSize}${stepped ? 'r' : ''}`;
 }
 
 export function tableStem(sound: Sound, target: TableTarget, options: TableOptions): string {

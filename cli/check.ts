@@ -72,6 +72,13 @@ function audioProblems(wav: DecodedWav, info: AudioInfo): string[] {
     if (found !== wanted) problems.push(`Wrong ${label}: ${found}, expected ${wanted}.`);
   }
 
+  const sized = info.kind === 'table' || info.kind === 'chain';
+  const size = sized ? /_wt(\d+)r?\.wav$/.exec(info.path)?.[1] : undefined;
+  const length = wav.channels[0]!.length;
+  if (size && length % Number(size) !== 0) {
+    problems.push(`Length ${length} is not a multiple of the wave size ${size}.`);
+  }
+
   let peak = 0;
   for (const x of wav.channels) for (const v of x) peak = Math.max(peak, Math.abs(v));
   if (!(peak >= SILENT)) return [...problems, 'Silent.'];

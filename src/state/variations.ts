@@ -3,15 +3,12 @@ import { synthesise } from '../dsp/fft.ts';
 import type { Tone } from '../dsp/render.ts';
 import { peakNormalise } from '../dsp/sources.ts';
 import { fileStem } from '../export/naming.ts';
-import type { PackItem } from '../export/pack.ts';
 import { elektronNote } from '../model/pitch.ts';
 import type { RandomAmount } from '../model/randomise.ts';
 import { variations } from '../model/randomise.ts';
 import type { LockId, Recipe } from '../model/recipe.ts';
-import { NO_STACK } from '../model/stack.ts';
 import type { StyleId } from '../model/styles.ts';
-import { NO_TABLE } from '../model/table.ts';
-import { defaultPresetName, serialisePresets } from './presets.ts';
+import type { VariationPick } from './variation-pack.ts';
 
 export interface VariationItem {
   readonly id: number;
@@ -28,7 +25,7 @@ export interface VariationDeps {
   play(midi: number): void;
   stop(): void;
   use(recipe: Recipe): void;
-  exportPack(items: readonly PackItem[], label: string, presetsJson: string): void;
+  exportPack(picks: readonly VariationPick[], label: string): void;
   exportChain(recipes: readonly Recipe[]): void;
 }
 
@@ -163,24 +160,9 @@ export function createVariations(deps: VariationDeps) {
       const chosen = exportable();
       const first = chosen[0];
       if (!first) return;
-      const createdAt = Date.now();
-      const presets = chosen.map((item) => ({
-        id: `${createdAt.toString(36)}-${item.id}`,
-        name: defaultPresetName(item.recipe),
-        tags: [],
-        favourite: false,
-        createdAt,
-        style: styles.get(item.recipe)!,
-        recipe: item.recipe,
-        locks: [],
-        table: NO_TABLE,
-        stack: NO_STACK,
-        shot: null,
-      }));
       deps.exportPack(
-        chosen.map((item) => ({ recipe: item.recipe })),
+        chosen.map(({ id, recipe }) => ({ id, recipe, style: styles.get(recipe)! })),
         `${styles.get(first.recipe)}-${elektronNote(first.recipe.midi)}`,
-        serialisePresets(presets),
       );
     },
   };

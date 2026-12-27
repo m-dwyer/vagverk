@@ -3,6 +3,7 @@ import { unzipSync } from 'fflate';
 import { planLoop } from '../src/model/pitch.ts';
 import {
   choose,
+  chooseKind,
   download,
   expect,
   exportButton,
@@ -21,6 +22,7 @@ import {
 const SLICE = planLoop(36, 48_000).length;
 
 async function startMoving(page: Page, motion = 0.8) {
+  await chooseKind(page, 'wavetable');
   await setSlider(page, 'macro-motion', motion);
   await expect(readout(page)).toContainText('of 64', { timeout: 30_000 });
 }
@@ -48,7 +50,7 @@ test('exports a Tonverk wavetable, gliding and stepped', async ({ app }) => {
   await startMoving(app);
   await pickTarget(app, 'tonverk');
   await expect(exportButton(app)).toHaveText('Export wavetable');
-  await expect(fileName(app)).toHaveText(/_tbl_[0-9A-F]+\.wav$/);
+  await expect(fileName(app)).toHaveText(/_tbl_[0-9A-F]+_wt2048\.wav$/);
   const smooth = await download(app, exportButton(app));
   expect(parseWav(smooth.bytes)).toMatchObject({
     code: 3,
@@ -93,6 +95,8 @@ test('the end sound is edited apart from the start, and undo returns to one wave
   await expect(fileName(app)).not.toHaveText(moving);
   await choose(app, 'edit-start');
   await expect(app.locator('#macro-dirt')).toHaveValue(dirt);
+  // Dirt, Motion and the kind.
+  await undo(app);
   await undo(app);
   await undo(app);
   await expect(fileName(app)).toHaveText(still);

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import {
   centre,
+  chooseKind,
   dragSlider,
   expect,
   fileName,
@@ -26,6 +27,9 @@ async function harmonicsBox(page: Page) {
 }
 
 test('M opens the deep sections', async ({ app }) => {
+  // A loop with movement has every section.
+  await chooseKind(app, 'wavetable');
+  await chooseKind(app, 'loop');
   await openDeep(app);
   for (const name of ['Movement', 'Stack', 'Shape', 'Tone', 'Lo-fi', 'Harmonics']) {
     await expect(app.getByRole('heading', { name, exact: true })).toBeVisible();

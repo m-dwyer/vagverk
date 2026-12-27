@@ -1,4 +1,4 @@
-import { onSettled } from 'solid-js';
+import { createEffect, onSettled } from 'solid-js';
 import type { TipId } from './tips.ts';
 import { TIPS } from './tips.ts';
 
@@ -13,6 +13,8 @@ const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex]';
 const NO_HOLD =
   'input[type="range"], input[type="text"], input[type="search"], .draw-pad, .harmonics-display, .display-canvas, .hit-screen, .keyboard';
 const QUIET_KEYS = ['Shift', 'Control', 'Alt', 'Meta'];
+// These keep working while help is on.
+const STILL_WORKS = '.help-button, .help-done, .keyboard, .play';
 
 type Source = 'hover' | 'focus' | 'hold';
 
@@ -31,8 +33,14 @@ function tipOf(target: EventTarget | null): Element | null {
   return target instanceof Element ? target.closest('[data-tip]') : null;
 }
 
-export function Tips() {
+export function Tips(props: { help: boolean }) {
   let box!: HTMLDivElement;
+  let startHelp: (() => () => void) | undefined;
+
+  createEffect(
+    () => props.help,
+    (on) => (on ? startHelp?.() : undefined),
+  );
 
   onSettled(() => {
     let shown: Element | null = null;
@@ -47,6 +55,8 @@ export function Tips() {
     let hold: Hold | null = null;
     let swallow = false;
     let swallowTimer: ReturnType<typeof setTimeout> | undefined;
+    // Help mode has listeners of its own, so the hover and hold handlers stand down.
+    let helping = false;
 
     const observer = new MutationObserver(() => {
       if (!shown) return;
@@ -65,7 +75,10 @@ export function Tips() {
       const { clientWidth, clientHeight } = document.documentElement;
       const centred = at.left + at.width / 2 - width / 2;
       const above = at.top - GAP - height;
-      const top = above >= EDGE ? above : at.bottom + GAP;
+      // The help line sticks to the top of the window, and a tip must not sit on it.
+      const line = document.querySelector('.help-line-on')?.getBoundingClientRect();
+      const onLine = line !== undefined && above < line.bottom && above + height > line.top;
+      const top = above >= EDGE && !onLine ? above : at.bottom + GAP;
       box.style.left = `${Math.max(EDGE, Math.min(centred, clientWidth - width - EDGE))}px`;
       box.style.top = `${Math.max(EDGE, Math.min(top, clientHeight - height - EDGE))}px`;
     }
@@ -148,7 +161,7 @@ export function Tips() {
     }
 
     function onPointerOver(e: PointerEvent) {
-      if (e.pointerType === 'touch' || !(e.target instanceof Element)) return;
+      if (helping || e.pointerType === 'touch' || !(e.target instanceof Element)) return;
       if (dismissed && !dismissed.contains(e.target)) dismissed = null;
       const anchor = tipOf(e.target);
       if (anchor === hovered) return;
@@ -159,13 +172,14 @@ export function Tips() {
 
     function onPointerOut(e: PointerEvent) {
       // No related target means the pointer left the window.
-      if (e.pointerType === 'touch' || e.relatedTarget !== null) return;
+      if (helping || e.pointerType === 'touch' || e.relatedTarget !== null) return;
       hovered = null;
       dismissed = null;
       if (source === 'hover') stop();
     }
 
     function onPointerDown(e: PointerEvent) {
+      if (helping) return;
       release();
       stop();
       hold = null;
@@ -205,6 +219,10 @@ export function Tips() {
     }
 
     function onScroll() {
+      if (helping) {
+        if (shown) place(shown);
+        return;
+      }
       // Focusing an element can scroll it into view before its tip is due.
       if (source === 'focus' && !shown) return;
       hold = null;
@@ -219,7 +237,7 @@ export function Tips() {
     }
 
     function onFocusIn(e: FocusEvent) {
-      if (!(e.target instanceof Element) || !e.target.matches(':focus-visible')) return;
+      if (helping || !(e.target instanceof Element) || !e.target.matches(':focus-visible')) return;
       const anchor = tipOf(e.target);
       if (anchor && anchor !== dismissed && anchor !== shown) schedule(anchor, 'focus');
     }
@@ -227,6 +245,86 @@ export function Tips() {
     function onFocusOut() {
       if (source === 'focus') stop();
     }
+
+    startHelp = () => {
+      const root = document.documentElement;
+      // Where the finger or pen came down, until it moves far enough to be a scroll.
+      let tap: { x: number; y: number } | null = null;
+
+      const works = (target: EventTarget | null) =>
+        target instanceof Element && target.closest(STILL_WORKS) !== null;
+
+      function explain(target: EventTarget | null) {
+        stop();
+        const anchor = tipOf(target);
+        if (anchor) show(anchor);
+      }
+
+      function onTouchStart(e: TouchEvent) {
+        const touch = e.touches[0];
+        tap = e.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : null;
+      }
+
+      function onTouchMove(e: TouchEvent) {
+        const touch = e.touches[0];
+        if (!tap || !touch) return;
+        if (Math.hypot(touch.clientX - tap.x, touch.clientY - tap.y) > HOLD_PX) tap = null;
+      }
+
+      function onTouchCancel() {
+        tap = null;
+      }
+
+      // Cancelling the end of a touch stops the click, the focus and any menu that would follow.
+      function onTouchEnd(e: TouchEvent) {
+        const tapped = tap !== null;
+        tap = null;
+        if (works(e.target)) {
+          stop();
+          return;
+        }
+        if (e.cancelable) e.preventDefault();
+        if (tapped) explain(e.target);
+      }
+
+      // A mouse, the keyboard, or a pen that sends no touch events; a cancelled touch sends no
+      // click.
+      function onClick(e: MouseEvent) {
+        if (works(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        explain(e.target);
+      }
+
+      function block(e: Event) {
+        if (!works(e.target)) e.preventDefault();
+      }
+
+      hold = null;
+      release();
+      stop();
+      helping = true;
+      // The style sheet keeps touches off sliders, selects and drawing areas.
+      root.classList.add('helping');
+
+      const mode = new AbortController();
+      const watching = { capture: true, passive: true, signal: mode.signal };
+      const blocking = { capture: true, passive: false, signal: mode.signal };
+      window.addEventListener('touchstart', onTouchStart, watching);
+      window.addEventListener('touchmove', onTouchMove, watching);
+      window.addEventListener('touchcancel', onTouchCancel, watching);
+      window.addEventListener('touchend', onTouchEnd, blocking);
+      window.addEventListener('click', onClick, blocking);
+      window.addEventListener('mousedown', block, blocking);
+      window.addEventListener('contextmenu', block, blocking);
+
+      return () => {
+        mode.abort();
+        helping = false;
+        root.classList.remove('helping');
+        stop();
+      };
+    };
 
     const listening = new AbortController();
     const options = { capture: true, passive: true, signal: listening.signal };

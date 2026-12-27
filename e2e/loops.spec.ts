@@ -3,6 +3,7 @@ import { unzipSync } from 'fflate';
 import { FX_FITS } from '../src/model/fx-fit.ts';
 import {
   choose,
+  chooseKind,
   download,
   expect,
   exportButton,
@@ -23,6 +24,7 @@ const NOTE = 48_000 / 734;
 const decibels = (value: number) => 20 * Math.log10(value + 1e-9);
 
 async function startLoop(page: Page) {
+  await chooseKind(page, 'loop');
   await setSlider(page, 'macro-thick', 0.7);
   await expect(fileName(page)).toHaveText(/_lp_[0-9A-F]+\.wav$/);
   await expect(exportButton(page)).toHaveText('Export loop');
@@ -101,6 +103,7 @@ test('shaping for an effect changes the sound and shows a hint', async ({ app })
 });
 
 test('a moving loop keeps Export clear for every style and target', async ({ app }) => {
+  await chooseKind(app, 'loop');
   await setSlider(app, 'macro-motion', 0.8);
   await setSlider(app, 'macro-thick', 0.6);
   await expect(fileName(app)).toHaveText(/_lp_/);
@@ -128,11 +131,13 @@ test.describe('in the audio', () => {
   test('a single wave is mono and a thick one is stereo', async ({ app }) => {
     await play(app);
     expect((await measure(app)).difference).toBeLessThan(0.0001);
+    await chooseKind(app, 'loop');
     await setSlider(app, 'macro-thick', 0.8);
     await expect.poll(async () => (await measure(app)).difference).toBeGreaterThan(0.001);
   });
 
   test('the notes of a chord are present', async ({ app }) => {
+    await chooseKind(app, 'loop');
     await setSlider(app, 'macro-thick', 0.01);
     await app.selectOption('#stack-chord', 'min7');
     await play(app);

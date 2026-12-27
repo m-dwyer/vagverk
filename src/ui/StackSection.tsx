@@ -95,55 +95,47 @@ export function StackSection() {
   return (
     <section class="section">
       <h2 class="section-title">Stack</h2>
-      <Show when={!studio.stacked()}>
-        <p class="help">Raise Thick, or choose a chord, to turn this sound into a loop.</p>
-      </Show>
-      {/* The chord select stays mounted, so choosing a chord does not drop its focus. */}
       <div class="base-sliders">
         <ChordSelect id="deep-chord" />
-        <Show when={studio.stacked()}>
-          <LengthSelect id="deep-seconds" />
-          <Show when={studio.moving()}>
-            <SweepsSelect id="deep-sweeps" />
-          </Show>
+        <LengthSelect id="deep-seconds" />
+        <Show when={studio.moving()}>
+          <SweepsSelect id="deep-sweeps" />
         </Show>
       </div>
-      <Show when={studio.stacked()}>
-        <div class="base-sliders">
-          <StackSlider
-            field="voices"
-            label="Voices"
-            min={1}
-            max={9}
-            step={1}
-            readout={String(studio.current().stack.voices)}
-          />
-          <StackSlider
-            field="detune"
-            label="Detune"
-            min={0}
-            max={1}
-            step={0.01}
-            readout={`${Math.round(60 * studio.current().stack.detune)} cents`}
-          />
-          <StackSlider
-            field="width"
-            label="Width"
-            min={0}
-            max={1}
-            step={0.01}
-            readout={percent(studio.current().stack.width)}
-          />
-          <StackSlider
-            field="wander"
-            label="Wander"
-            min={0}
-            max={1}
-            step={0.01}
-            readout={percent(studio.current().stack.wander)}
-          />
-        </div>
-      </Show>
+      <div class="base-sliders">
+        <StackSlider
+          field="voices"
+          label="Voices"
+          min={1}
+          max={9}
+          step={1}
+          readout={String(studio.current().stack.voices)}
+        />
+        <StackSlider
+          field="detune"
+          label="Detune"
+          min={0}
+          max={1}
+          step={0.01}
+          readout={`${Math.round(60 * studio.current().stack.detune)} cents`}
+        />
+        <StackSlider
+          field="width"
+          label="Width"
+          min={0}
+          max={1}
+          step={0.01}
+          readout={percent(studio.current().stack.width)}
+        />
+        <StackSlider
+          field="wander"
+          label="Wander"
+          min={0}
+          max={1}
+          step={0.01}
+          readout={percent(studio.current().stack.wander)}
+        />
+      </div>
     </section>
   );
 }

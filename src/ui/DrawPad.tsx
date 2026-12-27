@@ -97,40 +97,42 @@ export function DrawPad() {
       <Show when={studio.ownCount() > 1}>
         <p class="help">{`This wave moves through ${studio.ownCount()} waves. Drawing replaces them all with one.`}</p>
       </Show>
-      <svg
-        class="draw-pad"
-        viewBox={`0 ${-HEADROOM} ${CYCLE_POINTS} ${2 * HEADROOM}`}
-        preserveAspectRatio="none"
-        role="img"
-        aria-label="Drawn wave"
-        ref={(el) => {
-          pad = el;
-        }}
-        onPointerDown={(e) => {
-          if (stroke || e.button !== 0) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          const point = pointAt(e);
-          stroke = { pointerId: e.pointerId, points: current().slice(), last: point };
-          paint(stroke.points, point, point);
-          frame = requestAnimationFrame(send);
-        }}
-        onPointerMove={(e) => {
-          if (!stroke || stroke.pointerId !== e.pointerId) return;
-          const point = pointAt(e);
-          paint(stroke.points, stroke.last, point);
-          stroke.last = point;
-          if (!frame) frame = requestAnimationFrame(send);
-        }}
-        onPointerUp={(e) => {
-          if (stroke?.pointerId === e.pointerId) finish();
-        }}
-        onPointerCancel={(e) => {
-          if (stroke?.pointerId === e.pointerId) finish();
-        }}
-      >
-        <line class="draw-centre" x1="0" y1="0" x2={CYCLE_POINTS} y2="0" />
-        <path class="draw-line" d={path()} />
-      </svg>
+      <div data-tip="draw-pad">
+        <svg
+          class="draw-pad"
+          viewBox={`0 ${-HEADROOM} ${CYCLE_POINTS} ${2 * HEADROOM}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label="Drawn wave"
+          ref={(el) => {
+            pad = el;
+          }}
+          onPointerDown={(e) => {
+            if (stroke || e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            const point = pointAt(e);
+            stroke = { pointerId: e.pointerId, points: current().slice(), last: point };
+            paint(stroke.points, point, point);
+            frame = requestAnimationFrame(send);
+          }}
+          onPointerMove={(e) => {
+            if (!stroke || stroke.pointerId !== e.pointerId) return;
+            const point = pointAt(e);
+            paint(stroke.points, stroke.last, point);
+            stroke.last = point;
+            if (!frame) frame = requestAnimationFrame(send);
+          }}
+          onPointerUp={(e) => {
+            if (stroke?.pointerId === e.pointerId) finish();
+          }}
+          onPointerCancel={(e) => {
+            if (stroke?.pointerId === e.pointerId) finish();
+          }}
+        >
+          <line class="draw-centre" x1="0" y1="0" x2={CYCLE_POINTS} y2="0" />
+          <path class="draw-line" d={path()} />
+        </svg>
+      </div>
       <p class="help">Drag across the pad to draw. With a keyboard, use Formula.</p>
       <div class="own-actions">
         <button

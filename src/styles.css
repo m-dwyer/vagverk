@@ -138,6 +138,43 @@ p {
   border: 0;
 }
 
+.help {
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+/* What to make */
+
+.kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.kind > * {
+  min-width: 0;
+}
+
+.kind-label {
+  font-size: 0.9375rem;
+}
+
+.kind > .help {
+  flex: 1 1 260px;
+}
+
+@media (max-width: 639px) {
+  .kind {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .kind > .help {
+    flex: none;
+  }
+}
+
 /* Look menu */
 
 .popover {
@@ -233,6 +270,23 @@ p {
   place-items: center;
   width: var(--control);
   padding-inline: 0;
+}
+
+/* Help is for touch: any coarse pointer, as a phone with a pen can report a fine main one. */
+.icon-button.help-button {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  .icon-button.help-button {
+    display: grid;
+  }
+}
+
+.header-actions .help-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .primary {
@@ -632,11 +686,6 @@ p {
   clip-path: polygon(0 55%, 15% 40%, 38% 62%, 85% 10%, 100% 25%, 38% 92%);
 }
 
-.help {
-  color: var(--dim);
-  font-size: 0.875rem;
-}
-
 .footer {
   color: var(--dim);
   font-size: 0.875rem;
@@ -717,6 +766,21 @@ p {
   color: var(--dim);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* A short wide screen gives the room for the kind row back, so that Export stays in view. */
+@media (min-width: 960px) and (max-height: 960px) {
+  .app:not(.app-deep) .kind {
+    margin-block: -6px;
+  }
+
+  .app:not(.app-deep) .display .display-canvas {
+    height: clamp(110px, calc(27vh - 60px), 340px);
+  }
+
+  .app:not(.app-deep):has(.movement-bar) .display .display-canvas {
+    height: clamp(100px, calc(24vh - 60px), 340px);
+  }
 }
 
 /* Keeps the waveform in view while the deep controls scroll under it. */

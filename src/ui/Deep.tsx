@@ -40,8 +40,12 @@ export function Deep() {
   return (
     <Show when={studio.mode() === 'deep'}>
       <div class="deep">
-        <Movement />
-        <StackSection />
+        <Show when={studio.moving()}>
+          <Movement />
+        </Show>
+        <Show when={studio.kind() === 'loop'}>
+          <StackSection />
+        </Show>
         <section class="section">
           <div class="section-head">
             <h2 class="section-title">Layers</h2>

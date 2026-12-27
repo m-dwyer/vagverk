@@ -48,6 +48,8 @@ import { applyLook, LOOK_KEY, parseLook } from '../ui/look.ts';
 import { createExporting } from './exporting.ts';
 import * as history from './history.ts';
 import { createHits, hitName, shotOfKind } from './hits.ts';
+import type { Kind, LastUsed } from './kind.ts';
+import { keepStacked, kindOf, remember, withKind } from './kind.ts';
 import type { Scan } from './movement.ts';
 import { createMovement, parseScan, parseTableOptions } from './movement.ts';
 import { bakedRecipe, cycleCount, firstCycle, startedOwn } from './own.ts';
@@ -77,6 +79,7 @@ import {
   writeTable,
 } from './sides.ts';
 import { createStacking } from './stacking.ts';
+import { variationPack } from './variation-pack.ts';
 import { createVariations } from './variations.ts';
 
 export interface Doc {
@@ -317,7 +320,10 @@ export function createStudio(storage: KeyValueStore) {
     play,
     stop,
     use: (chosen) => edit((d) => ({ ...writeActive(d, sideIn(d), chosen), presetName: null })),
-    exportPack: (items, label, presetsJson) => runPack(items, label, presetsJson),
+    exportPack: (picks, label) => {
+      const { items, presets } = variationPack(doc(), sideIn(doc()), picks, Date.now());
+      runPack(items, label, serialisePresets(presets));
+    },
     exportChain: (recipes) =>
       exporter.run({
         kind: 'chain',
@@ -336,6 +342,9 @@ export function createStudio(storage: KeyValueStore) {
   const moving = createMemo(() => isMoving(table()));
   const stack = createMemo(() => current().stack);
   const stacked = createMemo(() => isStacked(stack()));
+  const kind = createMemo(() => kindOf(table(), stack()));
+  // Noted when a kind is left, so that choosing it again brings its settings back.
+  let lastUsed: LastUsed = {};
   const active = createMemo(() =>
     side() === 'end' ? endSound(recipe(), style(), table()) : recipe(),
   );
@@ -749,6 +758,29 @@ export function createStudio(storage: KeyValueStore) {
       movement.setPosition(next === 'start' ? 0 : table().path === 'return' ? 0.5 : 1);
     },
     moving,
+    kind,
+    setKind(next: Kind) {
+      if (next === 'loop' && !stacked()) stacking.setView('loop');
+      edit((d) => {
+        const made = withKind(d, next, lastUsed);
+        if (made !== d) lastUsed = remember(d, lastUsed);
+        return made;
+      });
+      // After the write, so that an audition of the end sound is adopted as the end sound.
+      followMotion(next === 'single' ? 0 : undefined);
+    },
+    startNew() {
+      chooseSide('start');
+      variations.audition(null);
+      edit((d) => ({
+        ...d,
+        recipe: makeRecipe({ source: 'saw', midi: d.recipe.midi }),
+        presetName: null,
+        locks: [],
+        table: NO_TABLE,
+        stack: NO_STACK,
+      }));
+    },
     previewMotion(value: number) {
       previewDoc((d) => writeTable(d, { motion: value }));
       // After the write, so that an audition of the end sound is adopted as the end sound.
@@ -785,7 +817,7 @@ export function createStudio(storage: KeyValueStore) {
     previewStack,
     setStack(patch: Partial<Stack>) {
       followStack(patch);
-      edit((d) => writeStack(d, patch));
+      edit((d) => writeStack(d, keepStacked(d.stack, patch)));
     },
     applyFxFit(id: (typeof FX_FITS)[number]['id']) {
       const fit = FX_FITS.find((f) => f.id === id);

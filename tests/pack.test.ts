@@ -67,9 +67,11 @@ describe('exportPack', () => {
       recipe,
       sound: { recipe, style: 'acid' as const, table: NO_TABLE },
     }));
-    expect(exportPack(still, devices, 'x', '').bytes).toEqual(
-      exportPack(items, devices, 'x', '').bytes,
-    );
+    const a = exportPack(still, devices, 'x', '');
+    const b = exportPack(items, devices, 'x', '');
+    expect(a.name).toBe(b.name);
+    // Zip entries carry the time they were written, so compare the contents.
+    expect(unzipSync(a.bytes)).toEqual(unzipSync(b.bytes));
   });
 
   it('writes a moving sound as a table per target', () => {

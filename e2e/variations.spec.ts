@@ -2,10 +2,12 @@ import type { Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { planLoop } from '../src/model/pitch.ts';
 import {
+  chooseKind,
   download,
   expect,
   fileName,
   parseWav,
+  pickTarget,
   readName,
   readout,
   setSlider,
@@ -58,6 +60,7 @@ test('an edit while auditioning starts from the variation and undoes in one step
 });
 
 test('a thick sound keeps the loop view while auditioning', async ({ app }) => {
+  await chooseKind(app, 'loop');
   await setSlider(app, 'macro-thick', 0.7);
   const display = app.locator('.display-canvas');
   await expect(display).toHaveAttribute('aria-label', /^Loop:/);
@@ -84,6 +87,32 @@ test('kept variations stay and export as a pack', async ({ app }) => {
   expect(pack.name).toMatch(/^vagverk-pack_[a-z0-9-]+_2\.zip$/);
   const wavs = Object.keys(unzipSync(pack.bytes)).filter((entry) => entry.endsWith('.wav'));
   expect(wavs).toHaveLength(2);
+});
+
+/** Makes variations, keeps two and returns the WAVs of their pack. */
+async function packTwo(page: Page) {
+  await make(page);
+  await expect(page.getByRole('button', { name: 'Export as one chain' })).toHaveCount(0);
+  for (const number of [1, 2]) {
+    await page.getByRole('checkbox', { name: `Keep variation ${number}`, exact: true }).check();
+  }
+  const pack = await download(page, page.getByRole('button', { name: 'Export 2 kept' }));
+  return Object.entries(unzipSync(pack.bytes)).filter(([name]) => name.endsWith('.wav'));
+}
+
+test('variations of a wavetable export as wavetables', async ({ app }) => {
+  await chooseKind(app, 'wavetable');
+  await pickTarget(app, 'tonverk');
+  const wavs = await packTwo(app);
+  expect(wavs).toHaveLength(2);
+  for (const [name] of wavs) expect(name).toMatch(/_wt2048\.wav$/);
+});
+
+test('variations of a loop export as stereo loops', async ({ app }) => {
+  await chooseKind(app, 'loop');
+  const wavs = await packTwo(app);
+  expect(wavs).toHaveLength(2);
+  for (const [name, bytes] of wavs) expect(parseWav(bytes).channels, name).toBe(2);
 });
 
 test('variations export as one chain', async ({ app }) => {

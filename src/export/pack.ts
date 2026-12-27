@@ -117,7 +117,8 @@ interface PackOutput {
 export function uniqueStem(stem: string, seen: Map<string, number>): string {
   const count = (seen.get(stem) ?? 0) + 1;
   seen.set(stem, count);
-  return count === 1 ? stem : `${stem}-${count}`;
+  // The Tonverk reads the wave size only from the very end of the name.
+  return count === 1 ? stem : stem.replace(/(_wt\d+r?)?$/, `-${count}$1`);
 }
 
 function tableSetupLines(items: readonly PackItem[], targets: readonly Target[]): string[] {

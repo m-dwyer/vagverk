@@ -3,6 +3,8 @@ import { shapeWord } from '../export/naming.ts';
 import { StudioContext } from '../state/studio.ts';
 import { SOURCE_LABELS } from './labels.ts';
 
+const EXPORT_AS = { single: 'a pack', wavetable: 'wavetables', loop: 'loops' } as const;
+
 export function Variations() {
   const studio = useContext(StudioContext);
   const items = () => studio.variations.items();
@@ -30,21 +32,24 @@ export function Variations() {
           >
             {kept() > 0 ? `Export ${kept()} kept` : `Export all ${items().length}`}
           </button>
-          <button
-            type="button"
-            class="button"
-            data-tip="export-chain"
-            disabled={items().length === 0}
-            onClick={() => studio.variations.exportChain()}
-          >
-            Export as one chain
-          </button>
+          <Show when={studio.kind() === 'single'}>
+            <button
+              type="button"
+              class="button"
+              data-tip="export-chain"
+              disabled={items().length === 0}
+              onClick={() => studio.variations.exportChain()}
+            >
+              Export as one chain
+            </button>
+          </Show>
           <button type="button" class="button" onClick={() => studio.variations.close()}>
             Close
           </button>
         </div>
         <p class="help">
-          Click a wave to hear it. Keep the ones you like, then export them as a pack.
+          Click a wave to hear it. Keep the ones you like, then export them as{' '}
+          {EXPORT_AS[studio.kind()]}.
         </p>
         <ul class="tiles">
           <For each={items()} keyed={false}>

@@ -13,7 +13,12 @@ const MODES: readonly { id: Mode; label: string; tip: TipId }[] = [
   { id: 'hits', label: 'Hits', tip: 'mode-hits' },
 ];
 
-export function Header(props: { onPresets: () => void; onSave: () => void }) {
+export function Header(props: {
+  onPresets: () => void;
+  onSave: () => void;
+  help: boolean;
+  onHelp: () => void;
+}) {
   const studio = useContext(StudioContext);
 
   const edited = createMemo(() => {
@@ -106,6 +111,26 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
             <path d="m10 3 3 3-3 3M13 6H6.5a3.5 3.5 0 0 0 0 7H9" />
           </svg>
         </button>
+        <button
+          type="button"
+          class="button icon-button help-button"
+          aria-label="Help"
+          aria-pressed={props.help ? 'true' : 'false'}
+          data-tip="help"
+          onClick={() => props.onHelp()}
+        >
+          ?
+        </button>
+        <Show when={studio.mode() !== 'hits'}>
+          <button
+            type="button"
+            class="button"
+            data-tip="new-sound"
+            onClick={() => studio.startNew()}
+          >
+            New
+          </button>
+        </Show>
         <button type="button" class="button" data-tip="presets" onClick={() => props.onPresets()}>
           Presets
         </button>

@@ -17,12 +17,38 @@
 }
 
 /* Holding a finger on a control shows its tip, so the hold must not select text. */
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   [data-tip]:not(:has(input[type="text"])) {
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
   }
+}
+
+/* Help mode: a touch lands on the box around a control, which holds its tip, and can still scroll. */
+.helping :is(input, select, textarea, .draw-pad, .harmonics, .display-canvas, .hit-screen) {
+  pointer-events: none;
+}
+
+/* Empty while help is off; out of the flow then, so it leaves no gap. */
+.help-line {
+  position: absolute;
+  font-size: 0.875rem;
+}
+
+/* Stays at the top of the window, so that Done is always in reach. */
+.help-line-on {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: var(--panel-edge);
+  border-radius: var(--r);
+  background: var(--panel);
 }
 
 @media (prefers-reduced-motion: no-preference) {
