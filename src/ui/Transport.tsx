@@ -1,8 +1,16 @@
-import { createMemo, For, useContext } from 'solid-js';
+import { createMemo, For, Show, useContext } from 'solid-js';
 import { displayNote } from '../model/pitch.ts';
 import { StudioContext } from '../state/studio.ts';
+import { Range } from './Range.tsx';
+import { NOTE_KEYS } from './shortcuts.ts';
 
 const BLACK_KEYS = [1, 3, 6, 8, 10];
+// For each semitone from C, the white key it is, or the one just below a black key.
+const WHITE_INDEX = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+
+function whiteIndex(semitone: number): number {
+  return Math.floor(semitone / 12) * 7 + WHITE_INDEX[semitone % 12]!;
+}
 
 export function Transport() {
   const studio = useContext(StudioContext);
@@ -28,7 +36,7 @@ export function Transport() {
     <div class="transport">
       <button
         type="button"
-        class="button primary play"
+        class={['button', 'play', { 'play-on': studio.sounding() !== null }]}
         title="Play or stop (Space)"
         disabled={!studio.supported}
         onClick={() => {
@@ -40,7 +48,7 @@ export function Transport() {
       </button>
       <div class="keyboard">
         <For each={keys()}>
-          {(midi) => (
+          {(midi, index) => (
             <button
               type="button"
               class={[
@@ -50,6 +58,7 @@ export function Transport() {
                   'key-on': studio.sounding() === midi,
                 },
               ]}
+              style={{ '--x': String(whiteIndex(index())) }}
               aria-label={displayNote(midi)}
               disabled={!studio.supported}
               onPointerDown={(e) => {
@@ -69,6 +78,11 @@ export function Transport() {
               onBlur={() => release(midi)}
               onContextMenu={(e) => e.preventDefault()}
             >
+              <Show when={index() < NOTE_KEYS.length}>
+                <span class="key-hint" aria-hidden="true">
+                  {NOTE_KEYS[index()]?.toUpperCase()}
+                </span>
+              </Show>
               {midi % 12 === 0 ? displayNote(midi) : ''}
             </button>
           )}
@@ -76,16 +90,14 @@ export function Transport() {
       </div>
       <div class="volume">
         <label for="volume">Volume</label>
-        <input
-          class="range"
-          type="range"
+        <Range
           id="volume"
           name="volume"
-          min="0"
-          max="1"
-          step="0.01"
+          min={0}
+          max={1}
+          step={0.01}
           value={studio.volume()}
-          onInput={(e) => studio.setVolume(e.currentTarget.valueAsNumber)}
+          onInput={(v) => studio.setVolume(v)}
         />
       </div>
     </div>

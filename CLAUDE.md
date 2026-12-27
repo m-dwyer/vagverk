@@ -25,6 +25,8 @@ Tests run in parallel by file, so split slow sweeps into separate files rather t
 - `src/audio`: player
 - `src/viz`: Pixi scope
 - `src/ui`: components
+- `tests/fixtures/step1.json` is a frozen reference of the first version's output; never regenerate
+  it to make a test pass
 
 Pure layers must not import Solid, Pixi or the DOM.
 

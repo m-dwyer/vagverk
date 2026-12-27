@@ -7,7 +7,7 @@ export function Styles() {
 
   return (
     <fieldset class="group">
-      <legend class="legend">Style</legend>
+      <legend class="visually-hidden">Style</legend>
       <div class="style-row">
         <For each={STYLE_IDS}>
           {(id) => (

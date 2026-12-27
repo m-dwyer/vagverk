@@ -2,7 +2,7 @@ import { createContext, createEffect, createMemo, createSignal } from 'solid-js'
 import { createPlayer } from '../audio/player.ts';
 import { synthesise } from '../dsp/fft.ts';
 import type { Tone } from '../dsp/render.ts';
-import { renderLoop, renderTone } from '../dsp/render.ts';
+import { alignedPhase, renderLoop, renderTone } from '../dsp/render.ts';
 import { peakNormalise } from '../dsp/sources.ts';
 import { download } from '../export/download.ts';
 import { fileStem } from '../export/naming.ts';
@@ -26,6 +26,8 @@ import {
 } from '../model/recipe.ts';
 import type { StyleId } from '../model/styles.ts';
 import { FACTORY_PRESETS, STYLE_IDS, STYLES, styleStart } from '../model/styles.ts';
+import type { ThemeId } from '../ui/theme.ts';
+import { applyTheme, parseTheme, THEME_KEY } from '../ui/theme.ts';
 import * as history from './history.ts';
 import type { KeyValueStore, UserPreset } from './presets.ts';
 import {
@@ -121,6 +123,14 @@ function readPresets(storage: KeyValueStore): UserPreset[] {
   }
 }
 
+function readTheme(storage: KeyValueStore): ThemeId {
+  try {
+    return parseTheme(storage.getItem(THEME_KEY));
+  } catch {
+    return parseTheme(null);
+  }
+}
+
 export function createStudio(storage: KeyValueStore) {
   const session = restoreSession(storage);
   const player = createPlayer();
@@ -141,6 +151,9 @@ export function createStudio(storage: KeyValueStore) {
     noticeId: number;
   } | null>(null);
   const [sounding, setSounding] = createSignal<number | null>(null);
+  const initialTheme = readTheme(storage);
+  const [theme, setThemeId] = createSignal<ThemeId>(initialTheme);
+  applyTheme(initialTheme);
 
   const doc = createMemo(() => timeline().present);
   const recipe = createMemo(() => doc().recipe);
@@ -341,6 +354,16 @@ export function createStudio(storage: KeyValueStore) {
     setVolume,
     play,
     stop,
+    theme,
+    setTheme(id: ThemeId) {
+      applyTheme(id);
+      setThemeId(id);
+      try {
+        storage.setItem(THEME_KEY, id);
+      } catch {
+        reportSaveFailure();
+      }
+    },
 
     setStyle(id: StyleId) {
       edit((d) => ({
@@ -385,7 +408,8 @@ export function createStudio(storage: KeyValueStore) {
         if (layers.length >= MAX_LAYERS) return d;
         const source = STYLES[d.style].sources.find((kind) => kind !== base) ?? 'sine';
         const added = makeLayer({ source, level: 0.5 });
-        return { ...d, recipe: tweak(d.recipe, { layers: [...layers, added] }) };
+        const aligned = { ...added, phase: alignedPhase(d.recipe, added) };
+        return { ...d, recipe: tweak(d.recipe, { layers: [...layers, aligned] }) };
       });
     },
     removeLayer(index: number) {

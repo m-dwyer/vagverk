@@ -3,6 +3,7 @@ import { hashRecipe } from '../model/recipe.ts';
 import { FACTORY_PRESETS } from '../model/styles.ts';
 import type { Mode } from '../state/studio.ts';
 import { StudioContext } from '../state/studio.ts';
+import { ThemePicker } from './ThemePicker.tsx';
 
 const MODES: readonly { id: Mode; label: string }[] = [
   { id: 'instant', label: 'Instant' },
@@ -81,6 +82,7 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
         >
           Save preset
         </button>
+        <ThemePicker />
       </div>
     </header>
   );

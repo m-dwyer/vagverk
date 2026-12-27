@@ -5,6 +5,7 @@ import { StudioContext } from '../state/studio.ts';
 import { formatParam, SOURCE_LABELS, usesRatio } from './labels.ts';
 import { ParamSlider } from './ParamSlider.tsx';
 import { Select } from './Pitch.tsx';
+import { Range } from './Range.tsx';
 
 const MODE_LABELS: Record<LayerMode, string> = {
   mix: 'Mix',
@@ -109,18 +110,15 @@ export function LayerList() {
                     <div class="param">
                       <label for={`layer-${i}-${slider.key}`}>{slider.label}</label>
                       <span class="param-value">{slider.readout(layer()[slider.key])}</span>
-                      <input
-                        class="range param-range"
-                        type="range"
+                      <Range
+                        class="param-range"
                         id={`layer-${i}-${slider.key}`}
                         name={`layer-${i}-${slider.key}`}
                         min={slider.min}
                         max={slider.max}
                         step={slider.step}
                         value={layer()[slider.key]}
-                        onInput={(e) =>
-                          studio.previewLayer(i, { [slider.key]: e.currentTarget.valueAsNumber })
-                        }
+                        onInput={(v) => studio.previewLayer(i, { [slider.key]: v })}
                         onChange={() => studio.endGesture()}
                       />
                     </div>

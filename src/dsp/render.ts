@@ -5,6 +5,7 @@ import { resolveParams } from '../model/recipe.ts';
 import type { Spectrum } from './fft.ts';
 import { analyse, synthesise } from './fft.ts';
 import { mixSeed } from './rng.ts';
+import type { SourceInput } from './sources.ts';
 import { peakNormalise, renderSource, WORK } from './sources.ts';
 import { addSub, applyPins, referenceOf, shapeSpectrum, stretchSpectrum } from './spectral.ts';
 
@@ -47,15 +48,40 @@ function combine(layer: Layer, x: number, y: number): number {
   }
 }
 
+function baseInput(recipe: Recipe, q: Params): SourceInput {
+  return { colour: q.colour, ratio: q.ratio, hz: midiToHz(recipe.midi), seed: recipe.seed };
+}
+
+function layerInput(recipe: Recipe, layer: Layer, index: number): SourceInput {
+  return {
+    colour: layer.colour,
+    ratio: layer.ratio,
+    hz: midiToHz(recipe.midi) * layer.multiple,
+    seed: mixSeed(recipe.seed, 50 + index),
+  };
+}
+
+/** Where harmonic 1 rises through zero, as a fraction of a cycle. */
+function risingTurn(s: Spectrum): number {
+  const re1 = s.re[1]!;
+  const im1 = s.im[1]!;
+  if (Math.hypot(re1, im1) < 1e-6) return 0;
+  const turns = (-Math.PI / 2 - Math.atan2(im1, re1)) / (2 * Math.PI);
+  return turns - Math.floor(turns);
+}
+
+/** The phase that lines a new layer's fundamental up with the base's. */
+export function alignedPhase(recipe: Recipe, layer: Layer): number {
+  const base = renderSource(recipe.source, baseInput(recipe, resolveParams(recipe)));
+  const added = renderSource(layer.source, layerInput(recipe, layer, recipe.layers.length));
+  const turns = risingTurn(analyse(added, 1)) - risingTurn(analyse(base, 1)) * layer.multiple;
+  return (Math.round((turns - Math.floor(turns)) * 100) / 100) % 1;
+}
+
 function addLayers(x: Float64Array, recipe: Recipe): void {
   recipe.layers.forEach((layer, i) => {
     if (!layer.on || layer.level <= 0) return;
-    const y = renderSource(layer.source, {
-      colour: layer.colour,
-      ratio: layer.ratio,
-      hz: midiToHz(recipe.midi) * layer.multiple,
-      seed: mixSeed(recipe.seed, 50 + i),
-    });
+    const y = renderSource(layer.source, layerInput(recipe, layer, i));
     const offset = Math.round(layer.phase * WORK);
     for (let n = 0; n < WORK; n++) {
       x[n] = combine(layer, x[n]!, y[(n * layer.multiple + offset) % WORK]!);
@@ -144,13 +170,7 @@ function crush(s: Spectrum, q: Params): Tone {
 /** Rotates the spectrum so the cycle starts on a rising zero crossing near the fundamental's. */
 function align(s: Spectrum): void {
   const w = synthesise(s, WORK);
-  const re1 = s.re[1]!;
-  const im1 = s.im[1]!;
-  let target = 0;
-  if (Math.hypot(re1, im1) >= 1e-6) {
-    const turns = (-Math.PI / 2 - Math.atan2(im1, re1)) / (2 * Math.PI);
-    target = (turns - Math.floor(turns)) * WORK;
-  }
+  const target = risingTurn(s) * WORK;
 
   let position = 0;
   let best = Infinity;
@@ -180,12 +200,7 @@ function align(s: Spectrum): void {
 }
 
 function renderWave(recipe: Recipe, q: Params): Float64Array {
-  const x = renderSource(recipe.source, {
-    colour: q.colour,
-    ratio: q.ratio,
-    hz: midiToHz(recipe.midi),
-    seed: recipe.seed,
-  });
+  const x = renderSource(recipe.source, baseInput(recipe, q));
   addLayers(x, recipe);
   warpPhase(x, q);
   shapeWave(x, q);

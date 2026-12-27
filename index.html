@@ -8,11 +8,21 @@
       name="description"
       content="Make single-cycle waveforms for the Elektron Digitakt II and Tonverk."
     />
-    <meta name="theme-color" content="#5b1813" />
+    <meta name="theme-color" content="#191a1c" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%235b1813'/%3E%3Cpath d='M5 16L16 7V25L27 16' fill='none' stroke='%23ffe3a3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23191a1c'/%3E%3Cpath d='M5 16L16 7V25L27 16' fill='none' stroke='%23ff5c38' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
+    <script>
+      try {
+        const theme = localStorage.getItem('vagverk.theme.v1');
+        if (['hardware', 'night', 'daylight', 'falu'].includes(theme)) {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch {
+        // storage unavailable: keep the default theme
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

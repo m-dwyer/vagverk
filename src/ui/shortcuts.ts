@@ -1,6 +1,6 @@
 import type { Studio } from '../state/studio.ts';
 
-const NOTE_KEYS = 'awsedftgyhujk';
+export const NOTE_KEYS = 'awsedftgyhujk';
 const TEXT_TYPES = ['text', 'search', 'number', 'email', 'password', 'url', 'tel'];
 const SPACE_TYPES = ['checkbox', 'radio', 'file', 'button', 'submit'];
 

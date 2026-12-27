@@ -4,6 +4,7 @@ import type { ParamId } from '../model/recipe.ts';
 import { PARAM_SPECS, resolveParams } from '../model/recipe.ts';
 import { StudioContext } from '../state/studio.ts';
 import { formatParam, PARAM_LABELS } from './labels.ts';
+import { Range } from './Range.tsx';
 
 export function LockButton(props: { label: string; locked: boolean; onToggle: () => void }) {
   return (
@@ -41,16 +42,16 @@ export function ParamSlider(props: { id: ParamId }) {
     <div class="param param-lockable">
       <label for={`param-${props.id}`}>{PARAM_LABELS[props.id]}</label>
       <span class="param-value">{readout()}</span>
-      <input
-        class="range param-range"
-        type="range"
+      <Range
+        class="param-range"
         id={`param-${props.id}`}
         name={`param-${props.id}`}
         min={PARAM_SPECS[props.id].min}
         max={PARAM_SPECS[props.id].max}
         step={PARAM_SPECS[props.id].integer ? 1 : 0.01}
         value={value()}
-        onInput={(e) => studio.previewParam(props.id, e.currentTarget.valueAsNumber)}
+        origin={PARAM_SPECS[props.id].min < 0 ? 0.5 : 0}
+        onInput={(v) => studio.previewParam(props.id, v)}
         onChange={() => studio.endGesture()}
         onDblClick={() => studio.resetParam(props.id)}
       />

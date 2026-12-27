@@ -6,8 +6,15 @@ export interface ScopeFrame {
   harmonics: Float64Array; // 48 magnitudes 0..1
 }
 
+export interface ScopeColours {
+  trace: string;
+  bars: string;
+  playhead: string;
+}
+
 export interface Scope {
   update(frame: ScopeFrame): void;
+  setColours(c: ScopeColours): void;
   destroy(): void;
 }
 
@@ -16,8 +23,6 @@ const GAP = 2;
 const GHOST_MS = 600;
 const DOT_CYCLES_PER_SECOND = 0.5;
 const SETTLED = 1e-4;
-const TRACE = '#ffe3a3';
-const BARS = '#e2674a';
 
 // Returns true while any point is still short of its target.
 function ease(shown: Float64Array, target: Float64Array, amount: number): boolean {
@@ -38,6 +43,7 @@ export async function createScope(
   host: HTMLElement,
   getPhase: () => number,
   reducedMotion: boolean,
+  initialColours: ScopeColours,
 ): Promise<Scope> {
   const app = new Application();
   await app.init({
@@ -71,6 +77,8 @@ export async function createScope(
   let dot = 0;
   let wasSounding = false;
   let dirty = true;
+  let gridDirty = true;
+  let colours = initialColours;
   let width = 0;
   let height = 0;
   let destroyed = false;
@@ -113,7 +121,7 @@ export async function createScope(
       const h = Math.sqrt(Math.max(0, shownBars[i]!)) * area;
       bars.rect(SIDE + i * (barWidth + GAP), height - h, barWidth, h);
     }
-    bars.fill({ color: BARS });
+    bars.fill({ color: colours.bars });
   }
 
   function drawPlayhead(sounding: boolean): void {
@@ -127,7 +135,7 @@ export async function createScope(
     const mid = (height * 0.72) / 2;
     playhead
       .circle(SIDE + (dot * (width - 2 * SIDE)) / 2, mid - value * mid * 0.85, 5)
-      .fill({ color: '#f7f1e8' });
+      .fill({ color: colours.playhead });
   }
 
   app.ticker.add((ticker: Ticker) => {
@@ -156,16 +164,17 @@ export async function createScope(
     if (width <= 0 || height <= 0) return;
     dirty = false;
 
-    if (resized) drawGrid();
+    if (resized || gridDirty) drawGrid();
+    gridDirty = false;
     drawBars();
     ghost.clear();
     if (ghostWave) {
       const alpha = 0.25 * (1 - ghostAge / GHOST_MS);
-      strokeWave(ghost, ghostWave, { width: 3, color: TRACE, alpha });
+      strokeWave(ghost, ghostWave, { width: 3, color: colours.trace, alpha });
     }
     trace.clear();
-    strokeWave(trace, shownWave, { width: 10, color: TRACE, alpha: 0.14 });
-    strokeWave(trace, shownWave, { width: 3, color: TRACE, alpha: 1 });
+    strokeWave(trace, shownWave, { width: 10, color: colours.trace, alpha: 0.14 });
+    strokeWave(trace, shownWave, { width: 3, color: colours.trace, alpha: 1 });
     drawPlayhead(sounding);
     app.render();
   });
@@ -186,6 +195,11 @@ export async function createScope(
         shownBars = reducedMotion ? targetBars.slice() : new Float64Array(targetBars.length);
       }
       dirty = true;
+    },
+    setColours(c) {
+      colours = c;
+      dirty = true;
+      gridDirty = true;
     },
     destroy() {
       if (destroyed) return;

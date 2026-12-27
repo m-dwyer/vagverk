@@ -123,7 +123,7 @@ export function ExportPanel() {
         </label>
       </Show>
 
-      <button type="button" class="button primary large" onClick={() => studio.exportNow()}>
+      <button type="button" class="button accent large" onClick={() => studio.exportNow()}>
         {studio.exportChoice() === 'both' ? 'Export both as ZIP' : 'Export WAV'}
       </button>
 

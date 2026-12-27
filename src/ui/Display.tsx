@@ -3,6 +3,7 @@ import { displayNote, midiToHz } from '../model/pitch.ts';
 import { StudioContext } from '../state/studio.ts';
 import type { Scope, ScopeFrame } from '../viz/scope.ts';
 import { createScope } from '../viz/scope.ts';
+import { readScopeColours } from './theme.ts';
 
 function tuning(cents: number): string {
   if (Math.abs(cents) < 0.05) return 'in tune';
@@ -18,12 +19,14 @@ export function Display() {
   onSettled(() => {
     let disposed = false;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    void createScope(host, studio.phase, reducedMotion).then((created) => {
+    void createScope(host, studio.phase, reducedMotion, readScopeColours()).then((created) => {
       if (disposed) {
         created.destroy();
         return;
       }
       scope = created;
+      // The theme may have changed while the scope was starting.
+      created.setColours(readScopeColours());
       if (latest) created.update(latest);
     });
     return () => {
@@ -38,6 +41,13 @@ export function Display() {
     (frame) => {
       latest = frame;
       scope?.update(frame);
+    },
+  );
+
+  createEffect(
+    () => studio.theme(),
+    () => {
+      scope?.setColours(readScopeColours());
     },
   );
 

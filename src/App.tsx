@@ -50,8 +50,10 @@ export function App() {
             <Sources />
           </div>
           <div class="column">
-            <Pitch />
-            <ExportPanel />
+            <div class="panel-out">
+              <Pitch />
+              <ExportPanel />
+            </div>
           </div>
         </div>
         <Variations />

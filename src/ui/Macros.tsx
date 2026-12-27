@@ -2,6 +2,9 @@ import { For, useContext } from 'solid-js';
 import type { MacroId } from '../model/recipe.ts';
 import { MACRO_DEFAULTS, MACRO_IDS } from '../model/recipe.ts';
 import { StudioContext } from '../state/studio.ts';
+import { Range } from './Range.tsx';
+
+const ORIGINS: Record<MacroId, number> = { bright: 0.5, dirt: 0, body: 0.5, twist: 0.5 };
 
 const TEXT: Record<MacroId, { name: string; low: string; high: string }> = {
   bright: { name: 'Bright', low: 'Dark', high: 'Bright' },
@@ -19,16 +22,15 @@ export function Macros() {
         {(id) => (
           <div class="macro">
             <label for={`macro-${id}`}>{TEXT[id].name}</label>
-            <input
-              class="range"
-              type="range"
+            <Range
               id={`macro-${id}`}
               name={`macro-${id}`}
-              min="0"
-              max="1"
-              step="0.01"
+              min={0}
+              max={1}
+              step={0.01}
               value={studio.doc().recipe.macros[id]}
-              onInput={(e) => studio.previewMacro(id, e.currentTarget.valueAsNumber)}
+              origin={ORIGINS[id]}
+              onInput={(v) => studio.previewMacro(id, v)}
               onChange={() => studio.endGesture()}
               onDblClick={() => {
                 studio.previewMacro(id, MACRO_DEFAULTS[id]);
