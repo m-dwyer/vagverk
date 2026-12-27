@@ -31,6 +31,14 @@ run = "pnpm run typecheck"
 description = "Write the hardware test WAV files and checklist"
 run = "pnpm run hardware-test"
 
+[tasks.e2e-setup]
+description = "Download the browser for the browser tests"
+run = "pnpm run e2e-setup"
+
+[tasks.e2e]
+description = "Run the browser tests"
+run = "pnpm run e2e"
+
 [tasks.check]
 description = "Run lint, typecheck and tests"
 depends = ["lint", "typecheck", "test"]

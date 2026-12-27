@@ -13,6 +13,12 @@ waveforms and exports WAV files for the Elektron Digitakt II and Tonverk.
 - `mise run typecheck`: `tsc --noEmit`
 - `mise run check`: lint, typecheck and test
 - `mise run hardware-test`: write hardware test files to `hardware-test/`
+- `mise run e2e-setup`: download the browser for the browser tests
+- `mise run e2e`: browser tests (Playwright)
+
+Browser tests use the production build on port 4173 and need about four minutes; run them after
+changes to `src/ui`, `src/viz`, `src/audio` or `src/state`. They compete for the machine, so do not
+raise the worker count.
 
 Tests run in parallel by file, so split slow sweeps into separate files rather than raising timeouts.
 

@@ -16,7 +16,7 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
   const studio = useContext(StudioContext);
 
   const edited = createMemo(() => {
-    const { presetName, recipe, style, table, shot } = studio.doc();
+    const { presetName, recipe, style, table, shot, stack } = studio.doc();
     if (studio.mode() === 'hits') {
       const hits = studio
         .presets()
@@ -28,7 +28,7 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
     }
     const waves = [...studio.presets().filter((p) => !p.shot), ...FACTORY_PRESETS];
     const matches = waves.filter((p) => p.name === presetName);
-    const hash = hashSound({ recipe, style, table });
+    const hash = hashSound({ recipe, style, table, stack });
     return matches.length > 0 && matches.every((p) => hashSound(p) !== hash);
   });
 

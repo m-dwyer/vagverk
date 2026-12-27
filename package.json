@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "hardware-test": "node scripts/hardware-test.ts"
+    "hardware-test": "node scripts/hardware-test.ts",
+    "e2e": "playwright test",
+    "e2e-setup": "playwright install chromium"
   },
   "dependencies": {
     "@fontsource-variable/familjen-grotesk": "^6.0.0",
@@ -28,6 +30,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "^1.66.1",
     "@solidjs/vite-plugin": "^3.0.1",
     "@types/node": "^24.0.0",
     "typescript": "^7.1.2",
