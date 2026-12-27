@@ -27,10 +27,10 @@ export function LockButton(props: { label: string; locked: boolean; onToggle: ()
 
 export function ParamSlider(props: { id: ParamId }) {
   const studio = useContext(StudioContext);
-  const value = () => studio.doc().recipe.params[props.id];
+  const value = () => studio.active().params[props.id];
 
   const readout = () => {
-    const recipe = studio.doc().recipe;
+    const recipe = studio.active();
     const hz = midiToHz(recipe.midi);
     const own = recipe.params[props.id];
     const result = resolveParams(recipe)[props.id];

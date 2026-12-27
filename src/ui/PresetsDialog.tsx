@@ -2,8 +2,20 @@ import { createEffect, createMemo, createSignal, For, Show, useContext } from 's
 import { download } from '../export/download.ts';
 import type { StyleId } from '../model/styles.ts';
 import { FACTORY_PRESETS, STYLE_IDS, STYLES } from '../model/styles.ts';
+import { isMoving } from '../model/table.ts';
 import { StudioContext } from '../state/studio.ts';
 import { Notice } from './Notice.tsx';
+
+function MovesMark() {
+  return (
+    <>
+      <svg class="moves-mark" viewBox="0 0 16 10" aria-hidden="true">
+        <path d="M1 5C3 0 6 0 8 5s5 5 7 0" />
+      </svg>
+      <span class="visually-hidden"> moves</span>
+    </>
+  );
+}
 
 export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
   const studio = useContext(StudioContext);
@@ -86,6 +98,9 @@ export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
                 }}
               >
                 {preset().name}
+                <Show when={isMoving(preset().table)}>
+                  <MovesMark />
+                </Show>
               </button>
               <button
                 type="button"
@@ -126,6 +141,9 @@ export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
                     }}
                   >
                     {item().preset.name}
+                    <Show when={isMoving(item().preset.table)}>
+                      <MovesMark />
+                    </Show>
                   </button>
                 )}
               </For>

@@ -17,6 +17,7 @@ export interface Target {
   folder: string;
   format: ExportFormat;
   setup: readonly string[];
+  tableSetup: readonly string[];
 }
 
 export const TARGETS: Record<'digitakt2' | 'tonverk', Target> = {
@@ -29,6 +30,12 @@ export const TARGETS: Record<'digitakt2' | 'tonverk', Target> = {
       'Copy the WAV over with Elektron Transfer.',
       'Choose the Oneshot machine and assign the sample.',
       'Set PLAY to FORWARD LOOP.',
+    ],
+    tableSetup: [
+      'Copy the WAV over with Elektron Transfer.',
+      'Choose the Grid machine and assign the sample.',
+      'Set GRID to N, LEN to 1 and PLAY to FORWARD LOOP.',
+      'Turn SLICE, or point an LFO at it, to move through the waves.',
     ],
   },
   tonverk: {
@@ -47,8 +54,18 @@ export const TARGETS: Record<'digitakt2' | 'tonverk', Target> = {
       'Choose the Single Player machine and assign the sample.',
       'Set PLAY MODE to FORWARD LOOP and the amp page LOOP MODE to CONT.',
     ],
+    tableSetup: [
+      'Turn on USB DISK MODE and copy the WAV to User/Wavetables.',
+      'Choose the Wavefinder or Waveswarmer machine and assign the wavetable.',
+      'Turn POS, or use ANIM or an LFO on it, to move through the waves.',
+    ],
   },
 };
+
+export function tableSetup(target: TargetId, count: number): string[] {
+  if (target === 'custom') return [];
+  return TARGETS[target].tableSetup.map((step) => step.replace('GRID to N', `GRID to ${count}`));
+}
 
 export const DEFAULT_CUSTOM: ExportFormat = {
   sampleRate: 48000,

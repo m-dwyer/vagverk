@@ -1,0 +1,63 @@
+import type { Recipe } from '../model/recipe.ts';
+import { makeRecipe } from '../model/recipe.ts';
+import type { Table } from '../model/table.ts';
+import { endSound, isMoving, makeTable } from '../model/table.ts';
+import type { Doc } from './studio.ts';
+
+export type Side = 'start' | 'end';
+
+// An automatic end is a new object every time, so identity cannot tell whether anything changed.
+function same(a: Recipe, b: Recipe): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
+function atMidi(recipe: Recipe, midi: number): Recipe {
+  if (recipe.midi === midi) return recipe;
+  return makeRecipe({ ...recipe, midi, layers: [...recipe.layers], pins: [...recipe.pins] });
+}
+
+export function activeRecipe(doc: Doc, side: Side): Recipe {
+  return side === 'end' ? endSound(doc.recipe, doc.style, doc.table) : doc.recipe;
+}
+
+export function writeActive(doc: Doc, side: Side, recipe: Recipe): Doc {
+  if (same(recipe, activeRecipe(doc, side))) return doc;
+  return side === 'end' ? { ...doc, table: { ...doc.table, end: recipe } } : { ...doc, recipe };
+}
+
+export function writeTable(doc: Doc, patch: Partial<Table>): Doc {
+  const old = doc.table;
+  const table = makeTable({ ...old, ...patch });
+  const unchanged =
+    table.motion === old.motion &&
+    table.waves === old.waves &&
+    table.path === old.path &&
+    table.curve === old.curve &&
+    table.morph === old.morph &&
+    (patch.end === undefined || patch.end === old.end);
+  return unchanged ? doc : { ...doc, table };
+}
+
+export function writeMidi(doc: Doc, midi: number): Doc {
+  const recipe = atMidi(doc.recipe, midi);
+  const end = doc.table.end && atMidi(doc.table.end, midi);
+  if (recipe === doc.recipe && end === doc.table.end) return doc;
+  return { ...doc, recipe, table: end === doc.table.end ? doc.table : { ...doc.table, end } };
+}
+
+export function swapEnds(doc: Doc): Doc {
+  const end = activeRecipe(doc, 'end');
+  if (same(end, doc.recipe)) return doc;
+  return { ...doc, recipe: end, table: { ...doc.table, end: doc.recipe } };
+}
+
+export function copyStartToEnd(doc: Doc): Doc {
+  const { table, recipe } = doc;
+  if (isMoving(table) && table.end && same(table.end, recipe)) return doc;
+  const motion = isMoving(table) ? table.motion : 1;
+  return { ...doc, table: { ...table, motion, end: recipe } };
+}
+
+export function automaticEnd(doc: Doc): Doc {
+  return doc.table.end === null ? doc : { ...doc, table: { ...doc.table, end: null } };
+}

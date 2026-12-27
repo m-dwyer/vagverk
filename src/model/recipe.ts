@@ -265,8 +265,8 @@ function extraHashParts(recipe: Recipe): string[] {
   return [...params, ...layers, ...pins];
 }
 
-export function hashRecipe(recipe: Recipe): string {
-  const canonical = [
+export function canonicalRecipe(recipe: Recipe): string {
+  return [
     recipe.seed,
     recipe.midi,
     recipe.source,
@@ -274,11 +274,18 @@ export function hashRecipe(recipe: Recipe): string {
     ...MACRO_IDS.map((id) => recipe.macros[id].toFixed(4)),
     ...extraHashParts(recipe),
   ].join('|');
+}
+
+export function hashText(text: string): string {
   let h = 0x811c9dc5;
-  for (let i = 0; i < canonical.length; i++) {
-    h = Math.imul(h ^ canonical.charCodeAt(i), 0x01000193) >>> 0;
+  for (let i = 0; i < text.length; i++) {
+    h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   }
   return ((h >>> 16) ^ (h & 0xffff)).toString(16).padStart(4, '0').toUpperCase();
+}
+
+export function hashRecipe(recipe: Recipe): string {
+  return hashText(canonicalRecipe(recipe));
 }
 
 export function resolveParams(recipe: Recipe): Params {

@@ -8,8 +8,10 @@ import { download } from '../export/download.ts';
 import { fileStem } from '../export/naming.ts';
 import type { ExportFile, PackFormat } from '../export/pack.ts';
 import { exportBoth, exportPack, exportSingle } from '../export/pack.ts';
+import type { TableOptions, TableTarget } from '../export/table.ts';
+import { exportChain, exportTable, tableStem, tableSummary } from '../export/table.ts';
 import type { ExportFormat } from '../export/targets.ts';
-import { DEFAULT_CUSTOM, TARGETS } from '../export/targets.ts';
+import { DEFAULT_CUSTOM, formatSummary, TARGETS, tableSetup } from '../export/targets.ts';
 import type { RandomAmount } from '../model/randomise.ts';
 import { randomise } from '../model/randomise.ts';
 import type { Layer, LockId, MacroId, ParamId, Recipe, SourceKind } from '../model/recipe.ts';
@@ -26,9 +28,13 @@ import {
 } from '../model/recipe.ts';
 import type { StyleId } from '../model/styles.ts';
 import { FACTORY_PRESETS, STYLE_IDS, STYLES, styleStart } from '../model/styles.ts';
+import type { Sound, Table } from '../model/table.ts';
+import { endSound, isMoving, NO_TABLE, parseTable } from '../model/table.ts';
 import type { Look } from '../ui/look.ts';
 import { applyLook, LOOK_KEY, parseLook } from '../ui/look.ts';
 import * as history from './history.ts';
+import type { Scan } from './movement.ts';
+import { createMovement, parseScan, parseTableOptions } from './movement.ts';
 import type { KeyValueStore, UserPreset } from './presets.ts';
 import {
   loadPresets,
@@ -38,6 +44,16 @@ import {
   savePresets,
   serialisePresets,
 } from './presets.ts';
+import type { Side } from './sides.ts';
+import {
+  activeRecipe,
+  automaticEnd,
+  copyStartToEnd,
+  swapEnds,
+  writeActive,
+  writeMidi,
+  writeTable,
+} from './sides.ts';
 import { createVariations } from './variations.ts';
 
 export interface Doc {
@@ -45,6 +61,7 @@ export interface Doc {
   readonly style: StyleId;
   readonly presetName: string | null;
   readonly locks: readonly LockId[];
+  readonly table: Table;
 }
 
 export type ExportChoice = 'digitakt2' | 'tonverk' | 'both' | 'custom';
@@ -56,6 +73,8 @@ interface Session {
   exportChoice: ExportChoice;
   customFormat: ExportFormat;
   volume: number;
+  scan: Scan;
+  tableOptions: TableOptions;
 }
 
 const EXPORT_CHOICES: readonly ExportChoice[] = ['digitakt2', 'tonverk', 'both', 'custom'];
@@ -77,7 +96,15 @@ function parseFormat(value: unknown): ExportFormat {
 
 function restoreSession(storage: KeyValueStore): Session {
   let saved: {
-    doc?: { recipe?: unknown; style?: unknown; presetName?: unknown; locks?: unknown };
+    doc?: {
+      recipe?: unknown;
+      style?: unknown;
+      presetName?: unknown;
+      locks?: unknown;
+      table?: unknown;
+    };
+    scan?: unknown;
+    tableOptions?: unknown;
     mode?: unknown;
     exportChoice?: unknown;
     customFormat?: unknown;
@@ -94,8 +121,16 @@ function restoreSession(storage: KeyValueStore): Session {
   const locks = parseLocks(saved.doc?.locks);
   return {
     doc: recipe
-      ? { recipe, style, presetName: typeof name === 'string' ? name : null, locks }
-      : { recipe: styleStart('acid', 36), style: 'acid', presetName: null, locks },
+      ? {
+          recipe,
+          style,
+          presetName: typeof name === 'string' ? name : null,
+          locks,
+          table: parseTable(saved.doc?.table),
+        }
+      : { recipe: styleStart('acid', 36), style: 'acid', presetName: null, locks, table: NO_TABLE },
+    scan: parseScan(saved.scan),
+    tableOptions: parseTableOptions(saved.tableOptions),
     mode: saved.mode === 'deep' ? 'deep' : 'instant',
     exportChoice: EXPORT_CHOICES.find((c) => c === saved.exportChoice) ?? 'digitakt2',
     customFormat: parseFormat(saved.customFormat),
@@ -158,6 +193,24 @@ export function createStudio(storage: KeyValueStore) {
 
   const doc = createMemo(() => timeline().present);
   const recipe = createMemo(() => doc().recipe);
+  const style = createMemo(() => doc().style);
+  const table = createMemo(() => doc().table);
+  const moving = createMemo(() => isMoving(table()));
+
+  // Kept beside the signal, so that an edit right after setSide reaches the right sound.
+  let currentSide: Side = 'start';
+  const [chosenSide, setChosenSide] = createSignal<Side>('start');
+  // Undo can stop the movement without going through the handlers below.
+  const side = createMemo<Side>(() => (moving() ? chosenSide() : 'start'));
+  const sideIn = (d: Doc): Side => (isMoving(d.table) ? currentSide : 'start');
+  const active = createMemo(() =>
+    side() === 'end' ? endSound(recipe(), style(), table()) : recipe(),
+  );
+
+  function chooseSide(next: Side) {
+    currentSide = next;
+    setChosenSide(next);
+  }
 
   // Keyed by recipe object, so auditioning and returning never render a sound twice.
   const tones = new WeakMap<Recipe, Tone>();
@@ -172,7 +225,7 @@ export function createStudio(storage: KeyValueStore) {
 
   const variations = createVariations({
     start: () => ({
-      recipe: doc().recipe,
+      recipe: activeRecipe(doc(), sideIn(doc())),
       style: doc().style,
       amount: randomAmount(),
       locks: doc().locks,
@@ -181,23 +234,68 @@ export function createStudio(storage: KeyValueStore) {
     sounding,
     play,
     stop,
-    use: (chosen) => edit((d) => ({ ...d, recipe: chosen, presetName: null })),
+    use: (chosen) => edit((d) => ({ ...writeActive(d, sideIn(d), chosen), presetName: null })),
     packFormat,
+    tableOptions: () => movement.tableOptions(),
+    exportChain: (recipes) =>
+      download(exportChain(recipes, exportChoice(), movement.tableOptions(), customFormat())),
   });
 
-  const heard = createMemo(() => variations.auditioned() ?? recipe());
+  const movement = createMovement({
+    player,
+    recipe,
+    style,
+    table,
+    moving,
+    auditioned: variations.auditioned,
+    smooth: (options) => {
+      const choice = exportChoice();
+      if (choice === 'digitakt2') return false;
+      return choice === 'both' || !options.stepped;
+    },
+    alignEach: () => exportChoice() === 'digitakt2',
+    scan: session.scan,
+    tableOptions: session.tableOptions,
+  });
+
+  const heard = createMemo(() => variations.auditioned() ?? active());
   const tone = createMemo(() => toneOf(heard()));
-  const docTone = createMemo(() => toneOf(recipe()));
+  const activeTone = createMemo(() => toneOf(active()));
   const loop = createMemo(() => renderLoop(heard(), 48000, undefined, tone().spectrum));
   const scopeFrame = createMemo(() => {
+    const fromTable = movement.frame();
+    if (fromTable) return fromTable;
     const current = tone();
     return {
       wave: peakNormalise(synthesise(current.spectrum, 512)),
       harmonics: bars(current, 48),
     };
   });
-  const harmonicLevels = createMemo(() => bars(docTone(), 32));
-  const stem = createMemo(() => fileStem(recipe()));
+  const harmonicLevels = createMemo(() => bars(activeTone(), 32));
+  const sound = createMemo<Sound>(() => ({ recipe: recipe(), style: style(), table: table() }));
+  // 'both' is named after its Digitakt II file.
+  const stem = createMemo(() => {
+    if (!moving()) return fileStem(recipe());
+    const choice = exportChoice();
+    const target = choice === 'both' ? 'digitakt2' : choice;
+    return tableStem(sound(), target, movement.tableOptions());
+  });
+  const fileName = createMemo(() =>
+    exportChoice() === 'both' ? `vagverk_${stem()}.zip` : `${stem()}.wav`,
+  );
+  const exportSummaries = createMemo((): { label: string; text: string }[] => {
+    const choice = exportChoice();
+    const targets: readonly TableTarget[] = choice === 'both' ? ['digitakt2', 'tonverk'] : [choice];
+    return targets.map((target) => {
+      const format = target === 'custom' ? customFormat() : TARGETS[target].format;
+      return {
+        label: target === 'custom' ? 'Custom' : TARGETS[target].label,
+        text: moving()
+          ? tableSummary(sound(), target, movement.tableOptions(), format)
+          : formatSummary(format),
+      };
+    });
+  });
   const canUndo = createMemo(() => history.canUndo(timeline()));
   const canRedo = createMemo(() => history.canRedo(timeline()));
   const canRestore = createMemo(() => {
@@ -242,15 +340,24 @@ export function createStudio(storage: KeyValueStore) {
     return makeRecipe({ ...next, layers: [...next.layers], pins: [...next.pins] });
   }
 
-  function preview(change: (current: Recipe) => Recipe) {
-    update((h) => history.preview(h, { ...h.present, recipe: change(h.present.recipe) }));
+  function onActive(d: Doc, make: (current: Recipe) => Recipe): Doc {
+    const at = sideIn(d);
+    const current = activeRecipe(d, at);
+    const next = make(current);
+    return next === current ? d : writeActive(d, at, next);
+  }
+
+  function preview(make: (current: Recipe) => Recipe) {
+    update((h) => history.preview(h, onActive(h.present, make)));
   }
 
   function change(make: (current: Recipe) => Recipe) {
-    edit((d) => {
-      const next = make(d.recipe);
-      return next === d.recipe ? d : { ...d, recipe: next };
-    });
+    edit((d) => onActive(d, make));
+  }
+
+  // Movement that starts or stops leaves the controls on the start sound.
+  function followMotion(motion: number | undefined) {
+    if (!moving() || (motion !== undefined && !(motion > 0))) chooseSide('start');
   }
 
   function withLayer(current: Recipe, index: number, patch: Partial<Layer>): Recipe {
@@ -302,6 +409,8 @@ export function createStudio(storage: KeyValueStore) {
         exportChoice: exportChoice(),
         customFormat: customFormat(),
         volume: volume(),
+        scan: movement.scan(),
+        tableOptions: movement.tableOptions(),
       }),
     (json) => {
       const timer = setTimeout(() => {
@@ -367,12 +476,58 @@ export function createStudio(storage: KeyValueStore) {
       }
     },
 
+    active,
+    side,
+    setSide(next: Side) {
+      if (next === 'end' && !moving()) return;
+      chooseSide(next);
+      movement.setPosition(next === 'start' ? 0 : table().path === 'return' ? 0.5 : 1);
+    },
+    moving,
+    previewMotion(value: number) {
+      followMotion(value);
+      update((h) => history.preview(h, writeTable(h.present, { motion: value })));
+    },
+    previewCurve(value: number) {
+      update((h) => history.preview(h, writeTable(h.present, { curve: value })));
+    },
+    setTable(patch: Partial<Table>) {
+      followMotion(patch.motion);
+      edit((d) => writeTable(d, patch));
+    },
+    swapEnds() {
+      edit(swapEnds);
+    },
+    copyStartToEnd() {
+      followMotion(undefined);
+      edit(copyStartToEnd);
+    },
+    automaticEnd() {
+      edit(automaticEnd);
+    },
+    position: movement.position,
+    setPosition: movement.setPosition,
+    scan: movement.scan,
+    setScan: movement.setScan,
+    view: movement.view,
+    setView: movement.setView,
+    terrain: movement.terrain,
+    tableData: movement.tableData,
+    tableOptions: movement.tableOptions,
+    setTableOptions: movement.setTableOptions,
+    exportSummaries,
+    setupFor(target: 'digitakt2' | 'tonverk'): readonly string[] {
+      return moving() ? tableSetup(target, table().waves) : TARGETS[target].setup;
+    },
+    fileName,
     setStyle(id: StyleId) {
+      chooseSide('start');
       edit((d) => ({
         ...d,
         recipe: styleStart(id, d.recipe.midi),
         style: id,
         presetName: null,
+        table: d.table.end === null ? d.table : { ...d.table, end: null },
       }));
     },
     setSource(source: SourceKind) {
@@ -405,14 +560,16 @@ export function createStudio(storage: KeyValueStore) {
       edit((d) => (d.locks.length === 0 ? d : { ...d, locks: [] }));
     },
     addLayer() {
-      edit((d) => {
-        const { layers, source: base } = d.recipe;
-        if (layers.length >= MAX_LAYERS) return d;
-        const source = STYLES[d.style].sources.find((kind) => kind !== base) ?? 'sine';
-        const added = makeLayer({ source, level: 0.5 });
-        const aligned = { ...added, phase: alignedPhase(d.recipe, added) };
-        return { ...d, recipe: tweak(d.recipe, { layers: [...layers, aligned] }) };
-      });
+      edit((d) =>
+        onActive(d, (r) => {
+          const { layers, source: base } = r;
+          if (layers.length >= MAX_LAYERS) return r;
+          const source = STYLES[d.style].sources.find((kind) => kind !== base) ?? 'sine';
+          const added = makeLayer({ source, level: 0.5 });
+          const aligned = { ...added, phase: alignedPhase(r, added) };
+          return tweak(r, { layers: [...layers, aligned] });
+        }),
+      );
     },
     removeLayer(index: number) {
       change((r) => tweak(r, { layers: r.layers.filter((_, i) => i !== index) }));
@@ -439,15 +596,14 @@ export function createStudio(storage: KeyValueStore) {
       const midi = Math.min(MIDI_MAX, Math.max(MIDI_MIN, Math.round(value)));
       const note = sounding();
       if (note !== null) play(midi + (note - heard().midi));
-      change((r) => (r.midi === midi ? r : tweak(r, { midi })));
+      edit((d) => writeMidi(d, midi));
     },
     randomiseNow() {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
       const amount = randomAmount();
-      edit((d) => ({
-        ...d,
-        recipe: randomise(d.recipe, { amount, style: d.style, seed, locks: new Set(d.locks) }),
-      }));
+      edit((d) =>
+        onActive(d, (r) => randomise(r, { amount, style: d.style, seed, locks: new Set(d.locks) })),
+      );
     },
     undo() {
       update((h) => history.undo(h));
@@ -468,6 +624,7 @@ export function createStudio(storage: KeyValueStore) {
         style: doc().style,
         recipe: doc().recipe,
         locks: doc().locks,
+        table: doc().table,
       };
       // A failed write keeps its own notice rather than claiming success.
       if (storePresets([preset, ...presets()])) showNotice(`Saved "${trimmed}".`);
@@ -476,17 +633,20 @@ export function createStudio(storage: KeyValueStore) {
     loadUserPreset(id: string) {
       const preset = presets().find((p) => p.id === id);
       if (!preset) return;
-      const { recipe: loaded, style, name, locks } = preset;
-      edit(() => ({ recipe: loaded, style, presetName: name, locks }));
+      const { recipe: loaded, style, name, locks, table: saved } = preset;
+      chooseSide('start');
+      edit(() => ({ recipe: loaded, style, presetName: name, locks, table: saved }));
     },
     loadFactoryPreset(index: number) {
       const preset = FACTORY_PRESETS[index];
       if (!preset) return;
+      chooseSide('start');
       edit((d) => ({
         ...d,
         recipe: preset.recipe,
         style: preset.style,
         presetName: preset.name,
+        table: preset.table,
       }));
     },
     toggleFavourite(id: string) {
@@ -528,11 +688,20 @@ export function createStudio(storage: KeyValueStore) {
     exportPresetPack() {
       const list = presets();
       if (list.length === 0) return;
-      const items = list.map((p) => ({ recipe: p.recipe, name: p.name }));
-      download(exportPack(items, packFormat(), 'presets', serialisePresets(list)));
+      const items = list.map((p) => ({
+        recipe: p.recipe,
+        name: p.name,
+        sound: { recipe: p.recipe, style: p.style, table: p.table },
+      }));
+      const json = serialisePresets(list);
+      download(exportPack(items, packFormat(), 'presets', json, movement.tableOptions()));
     },
     exportNow() {
       const choice = exportChoice();
+      if (moving()) {
+        download(exportTable(sound(), choice, movement.tableOptions(), customFormat()));
+        return;
+      }
       if (choice === 'both') {
         download(exportBoth(recipe()));
         return;

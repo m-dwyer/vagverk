@@ -3,6 +3,8 @@ import type { LockId, Recipe } from '../model/recipe.ts';
 import { hashRecipe, parseLocks, parseRecipe } from '../model/recipe.ts';
 import type { StyleId } from '../model/styles.ts';
 import { STYLE_IDS } from '../model/styles.ts';
+import type { Table } from '../model/table.ts';
+import { parseTable } from '../model/table.ts';
 
 export interface UserPreset {
   id: string;
@@ -13,6 +15,7 @@ export interface UserPreset {
   style: StyleId;
   recipe: Recipe;
   locks: readonly LockId[];
+  table: Table;
 }
 
 export interface KeyValueStore {
@@ -42,7 +45,8 @@ function parsePreset(value: unknown): UserPreset | null {
   const trimmed = name.trim().slice(0, MAX_NAME);
   if (!styleId || !recipe || trimmed === '') return null;
   const locks = parseLocks(value.locks);
-  return { id, name: trimmed, tags, favourite, createdAt, style: styleId, recipe, locks };
+  const table = parseTable(value.table);
+  return { id, name: trimmed, tags, favourite, createdAt, style: styleId, recipe, locks, table };
 }
 
 export function parsePresets(json: string): UserPreset[] {

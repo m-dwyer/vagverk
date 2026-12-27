@@ -50,15 +50,16 @@ export function shapeSpectrum(s: Spectrum, q: Params, seed: number, hz: number):
   }
 }
 
-export function addSub(s: Spectrum, sub: number): void {
-  const re = s.re[1]!;
-  const im = s.im[1]!;
-  const magnitude = Math.hypot(re, im);
-  if (magnitude < 1e-6) {
+export function addSub(s: Spectrum, sub: number, anchor: Spectrum = s): void {
+  const magnitude = Math.hypot(s.re[1]!, s.im[1]!);
+  const re = anchor.re[1]!;
+  const im = anchor.im[1]!;
+  const length = Math.hypot(re, im);
+  if (length < 1e-6) {
     s.re[1] = 0;
-    s.im[1] = -sub;
+    s.im[1] = -(magnitude < 1e-6 ? sub : magnitude + sub);
   } else {
-    const gain = (magnitude + sub) / magnitude;
+    const gain = (magnitude + sub) / length;
     s.re[1] = re * gain;
     s.im[1] = im * gain;
   }
@@ -73,18 +74,20 @@ export function referenceOf(s: Spectrum): number {
   return max < 1e-9 ? 1 : max;
 }
 
-export function applyPins(s: Spectrum, pins: Pins, reference: number): void {
+export function applyPins(s: Spectrum, pins: Pins, reference: number, anchor: Spectrum = s): void {
   pins.forEach((pin, i) => {
     if (pin === null) return;
     const k = i + 1;
     const target = pin * reference;
-    const magnitude = Math.hypot(s.re[k]!, s.im[k]!);
+    const re = anchor.re[k]!;
+    const im = anchor.im[k]!;
+    const magnitude = Math.hypot(re, im);
     if (magnitude < 1e-9) {
       s.re[k] = 0;
       s.im[k] = -target;
     } else {
-      s.re[k] = s.re[k]! * (target / magnitude);
-      s.im[k] = s.im[k]! * (target / magnitude);
+      s.re[k] = re * (target / magnitude);
+      s.im[k] = im * (target / magnitude);
     }
   });
 }

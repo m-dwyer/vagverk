@@ -167,8 +167,8 @@ function crush(s: Spectrum, q: Params): Tone {
   return { spectrum: analyse(x, MAX_HARMONICS), reference: peak < 1e-9 ? 1 : 1 / peak };
 }
 
-/** Rotates the spectrum so the cycle starts on a rising zero crossing near the fundamental's. */
-function align(s: Spectrum): void {
+/** The rising zero crossing nearest the fundamental's, in samples of a WORK-long cycle. */
+export function alignment(s: Spectrum): number {
   const w = synthesise(s, WORK);
   const target = risingTurn(s) * WORK;
 
@@ -187,7 +187,11 @@ function align(s: Spectrum): void {
       }
     }
   }
+  return position;
+}
 
+/** Moves the cycle so that `position` (in samples of WORK) becomes its start. */
+export function rotate(s: Spectrum, position: number): void {
   for (let k = 1; k <= MAX_HARMONICS; k++) {
     const angle = (2 * Math.PI * k * position) / WORK;
     const cos = Math.cos(angle);
@@ -197,6 +201,11 @@ function align(s: Spectrum): void {
     s.re[k] = re * cos - im * sin;
     s.im[k] = re * sin + im * cos;
   }
+}
+
+/** Rotates the spectrum so the cycle starts on a rising zero crossing near the fundamental's. */
+export function align(s: Spectrum): void {
+  rotate(s, alignment(s));
 }
 
 function renderWave(recipe: Recipe, q: Params): Float64Array {
@@ -223,26 +232,49 @@ export interface Tone {
   reference: number;
 }
 
-/** The finished tone, phase-aligned, with its bar reference. */
-export function renderTone(recipe: Recipe): Tone {
+export interface RawTone extends Tone {
+  /** The spectrum as it was just before the sub step. */
+  natural: Spectrum;
+}
+
+/** The anchor with harmonic 1 as the sub step left it, so that a pin on it keeps that phase. */
+function pinPhases(anchor: Spectrum, s: Spectrum): Spectrum {
+  const phases = { re: anchor.re.slice(), im: anchor.im.slice() };
+  phases.re[1] = s.re[1]!;
+  phases.im[1] = s.im[1]!;
+  return phases;
+}
+
+/**
+ * The finished tone with its bar reference, before phase alignment. An anchor supplies the phases
+ * for the sub and the pins in place of the tone's own.
+ */
+export function renderRaw(recipe: Recipe, anchor?: Spectrum): RawTone {
   const q = resolveParams(recipe);
   const x = renderWave(recipe, q);
 
   let s = stretchSpectrum(analyse(x, MAX_HARMONICS), q.stretch);
   shapeSpectrum(s, q, recipe.seed, midiToHz(recipe.midi));
   scaleToPeak(s);
-  if (q.sub > 0) addSub(s, q.sub);
+  const natural = { re: s.re.slice(), im: s.im.slice() };
+  if (q.sub > 0) addSub(s, q.sub, anchor);
 
   let reference = referenceOf(s);
-  applyPins(s, recipe.pins, reference);
+  applyPins(s, recipe.pins, reference, anchor && q.sub > 0 ? pinPhases(anchor, s) : anchor);
   if (q.bits > 0 || q.rate > 0) {
     const crushed = crush(s, q);
     s = crushed.spectrum;
     reference *= crushed.reference;
   }
 
-  align(s);
-  return { spectrum: s, reference };
+  return { spectrum: s, reference, natural };
+}
+
+/** The finished tone, phase-aligned, with its bar reference. */
+export function renderTone(recipe: Recipe): Tone {
+  const { spectrum, reference } = renderRaw(recipe);
+  align(spectrum);
+  return { spectrum, reference };
 }
 
 /** The finished tone, phase-aligned. */

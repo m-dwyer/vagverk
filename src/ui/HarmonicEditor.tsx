@@ -28,8 +28,8 @@ export function HarmonicEditor() {
 
   // Bar heights use the same square-root scale as the display: value = height².
   const heightOf = (index: number) => Math.sqrt(studio.harmonicLevels()[index] ?? 0);
-  const pinned = (index: number) => (studio.doc().recipe.pins[index] ?? null) !== null;
-  const hasPins = () => studio.doc().recipe.pins.some((pin) => pin !== null);
+  const pinned = (index: number) => (studio.active().pins[index] ?? null) !== null;
+  const hasPins = () => studio.active().pins.some((pin) => pin !== null);
 
   function pointAt(e: PointerEvent): Point {
     const rect = bars.getBoundingClientRect();
@@ -70,7 +70,7 @@ export function HarmonicEditor() {
   }
 
   function nudge(index: number, delta: number) {
-    const pin = studio.doc().recipe.pins[index] ?? null;
+    const pin = studio.active().pins[index] ?? null;
     const height = pin === null ? heightOf(index) : Math.sqrt(pin);
     const next = Math.min(100, Math.max(0, Math.round(height * 100) + delta));
     studio.previewPin(index + 1, (next / 100) ** 2);

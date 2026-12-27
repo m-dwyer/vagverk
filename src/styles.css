@@ -448,6 +448,71 @@ p {
   font-size: 0.875rem;
 }
 
+.macro-wide {
+  grid-column: 1 / -1;
+}
+
+/* Movement */
+
+.movement-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.movement-bar .option {
+  min-width: var(--control);
+}
+
+.position,
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.position {
+  flex: 1 1 200px;
+}
+
+.position > label,
+.choice-label {
+  font-size: 0.9375rem;
+}
+
+.movement-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 12px 24px;
+}
+
+.movement-fields > * {
+  min-width: 0;
+}
+
+@media (min-width: 480px) {
+  .movement-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .movement-morph {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 960px) {
+  .movement-fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.4fr);
+  }
+
+  .movement-morph {
+    grid-column: auto;
+  }
+}
+
 /* Randomise */
 
 .randomise {
@@ -602,6 +667,10 @@ p {
   border: var(--panel-edge);
   border-radius: var(--r);
   background: var(--screen);
+}
+
+.app:not(.app-deep):has(.movement-bar) .display-canvas {
+  height: clamp(150px, 24vh, 340px);
 }
 
 .display-canvas canvas {
@@ -841,6 +910,15 @@ p {
   gap: 6px;
 }
 
+.moves-mark {
+  width: 16px;
+  height: 10px;
+  margin-left: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
 /* Sections */
 
 .section {
@@ -866,6 +944,7 @@ p {
 /* Variations */
 
 .variation-actions,
+.movement-actions,
 .layer-add {
   display: flex;
   flex-wrap: wrap;

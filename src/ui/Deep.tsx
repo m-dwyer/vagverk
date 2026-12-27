@@ -3,6 +3,7 @@ import type { ParamId } from '../model/recipe.ts';
 import { StudioContext } from '../state/studio.ts';
 import { HarmonicEditor } from './HarmonicEditor.tsx';
 import { LayerList } from './LayerList.tsx';
+import { Movement } from './Movement.tsx';
 import { LockButton, ParamSlider } from './ParamSlider.tsx';
 
 const SHAPE: readonly ParamId[] = ['sync', 'bend', 'asym', 'drive', 'fold', 'clip', 'rectify'];
@@ -38,6 +39,7 @@ export function Deep() {
   return (
     <Show when={studio.mode() === 'deep'}>
       <div class="deep">
+        <Movement />
         <section class="section">
           <div class="section-head">
             <h2 class="section-title">Layers</h2>

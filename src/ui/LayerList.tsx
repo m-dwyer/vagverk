@@ -46,7 +46,7 @@ function percent(value: number): string {
 
 export function LayerList() {
   const studio = useContext(StudioContext);
-  const layers = () => studio.doc().recipe.layers;
+  const layers = () => studio.active().layers;
   const full = () => layers().length >= MAX_LAYERS;
 
   return (
@@ -55,11 +55,11 @@ export function LayerList() {
         <legend class="visually-hidden">Base wave</legend>
         <div class="layer-head">
           <span class="layer-name">Base</span>
-          <span>{SOURCE_LABELS[studio.doc().recipe.source]}</span>
+          <span>{SOURCE_LABELS[studio.active().source]}</span>
         </div>
         <div class="base-sliders">
           <ParamSlider id="colour" />
-          <Show when={usesRatio(studio.doc().recipe.source)}>
+          <Show when={usesRatio(studio.active().source)}>
             <ParamSlider id="ratio" />
           </Show>
         </div>

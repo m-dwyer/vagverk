@@ -6,6 +6,7 @@ import { Display } from './ui/Display.tsx';
 import { ExportPanel } from './ui/ExportPanel.tsx';
 import { Header } from './ui/Header.tsx';
 import { Macros } from './ui/Macros.tsx';
+import { MovementBar } from './ui/MovementBar.tsx';
 import { Notice } from './ui/Notice.tsx';
 import { Pitch } from './ui/Pitch.tsx';
 import { PresetsDialog } from './ui/PresetsDialog.tsx';
@@ -42,6 +43,7 @@ export function App() {
       <main class={['app', { 'app-deep': studio.mode() === 'deep' }]}>
         <Header onPresets={() => setPresetsOpen(true)} onSave={() => setSaveOpen(true)} />
         <Display />
+        <MovementBar />
         <Styles />
         <div class="columns">
           <div class="column">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRecipe } from '../src/model/recipe.ts';
+import { makeTable, NO_TABLE } from '../src/model/table.ts';
 import type { UserPreset } from '../src/state/presets.ts';
 import {
   loadPresets,
@@ -21,10 +22,19 @@ function preset(id: string, name = `Preset ${id}`): UserPreset {
     style: 'acid',
     recipe: makeRecipe({ source: 'pulse', params: { drive: 0.3 } }),
     locks: [],
+    table: NO_TABLE,
   };
 }
 
 describe('presets', () => {
+  it('round trips a table and reads a missing one as still', () => {
+    const moving = { ...preset('a'), table: makeTable({ motion: 0.5, waves: 16 }) };
+    expect(parsePresets(serialisePresets([moving]))).toEqual([moving]);
+    const { table: _, ...old } = preset('b');
+    const json = JSON.stringify({ app: 'vagverk', version: 1, presets: [old] });
+    expect(parsePresets(json)[0]?.table).toEqual(NO_TABLE);
+  });
+
   it('round trips through serialise and parse', () => {
     const presets = [preset('a'), preset('b')];
     expect(parsePresets(serialisePresets(presets))).toEqual(presets);

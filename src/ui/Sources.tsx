@@ -53,7 +53,7 @@ export function Sources() {
                 id={`source-${kind}`}
                 name="source"
                 value={kind}
-                checked={studio.doc().recipe.source === kind}
+                checked={studio.active().source === kind}
                 onChange={() => studio.setSource(kind)}
               />
               <svg class="source-icon" viewBox="0 0 48 24" aria-hidden="true">

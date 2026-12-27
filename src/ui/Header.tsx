@@ -1,6 +1,6 @@
 import { createMemo, For, Show, useContext } from 'solid-js';
-import { hashRecipe } from '../model/recipe.ts';
 import { FACTORY_PRESETS } from '../model/styles.ts';
+import { hashSound } from '../model/table.ts';
 import type { Mode } from '../state/studio.ts';
 import { StudioContext } from '../state/studio.ts';
 import { LookPicker } from './LookPicker.tsx';
@@ -14,10 +14,10 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
   const studio = useContext(StudioContext);
 
   const edited = createMemo(() => {
-    const { presetName, recipe } = studio.doc();
+    const { presetName, recipe, style, table } = studio.doc();
     const matches = [...studio.presets(), ...FACTORY_PRESETS].filter((p) => p.name === presetName);
-    const hash = hashRecipe(recipe);
-    return matches.length > 0 && matches.every((p) => hashRecipe(p.recipe) !== hash);
+    const hash = hashSound({ recipe, style, table });
+    return matches.length > 0 && matches.every((p) => hashSound(p) !== hash);
   });
 
   return (

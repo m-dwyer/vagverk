@@ -51,5 +51,7 @@ export function readScopeColours(): ScopeColours {
     bars: token('--bars'),
     playhead: token('--screen-text'),
     grid: token('--screen-text'),
+    screen: token('--screen'),
+    pin: token('--pin'),
   };
 }

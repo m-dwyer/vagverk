@@ -6,11 +6,13 @@ import { download } from '../export/download.ts';
 import { fileStem } from '../export/naming.ts';
 import type { PackFormat } from '../export/pack.ts';
 import { exportPack } from '../export/pack.ts';
+import type { TableOptions } from '../export/table.ts';
 import { elektronNote } from '../model/pitch.ts';
 import type { RandomAmount } from '../model/randomise.ts';
 import { variations } from '../model/randomise.ts';
 import type { LockId, Recipe } from '../model/recipe.ts';
 import type { StyleId } from '../model/styles.ts';
+import { NO_TABLE } from '../model/table.ts';
 import { defaultPresetName, serialisePresets } from './presets.ts';
 
 export interface VariationItem {
@@ -29,6 +31,8 @@ export interface VariationDeps {
   stop(): void;
   use(recipe: Recipe): void;
   packFormat(): PackFormat;
+  tableOptions(): TableOptions;
+  exportChain(recipes: readonly Recipe[]): void;
 }
 
 const COUNT = 12;
@@ -116,6 +120,12 @@ export function createVariations(deps: VariationDeps) {
     }
   }
 
+  // The picked tiles, or all of them when none are picked.
+  function exportable(): VariationItem[] {
+    const picked = items().filter((item) => item.picked);
+    return picked.length > 0 ? picked : items();
+  }
+
   return {
     items,
     busy,
@@ -140,9 +150,12 @@ export function createVariations(deps: VariationDeps) {
       setAuditionId(null);
       setItems([]);
     },
+    exportChain() {
+      const chosen = exportable();
+      if (chosen.length > 0) deps.exportChain(chosen.map((item) => item.recipe));
+    },
     exportPicked() {
-      const picked = items().filter((item) => item.picked);
-      const chosen = picked.length > 0 ? picked : items();
+      const chosen = exportable();
       const first = chosen[0];
       if (!first) return;
       const createdAt = Date.now();
@@ -155,6 +168,7 @@ export function createVariations(deps: VariationDeps) {
         style: styles.get(item.recipe)!,
         recipe: item.recipe,
         locks: [],
+        table: NO_TABLE,
       }));
       download(
         exportPack(
@@ -162,6 +176,7 @@ export function createVariations(deps: VariationDeps) {
           deps.packFormat(),
           `${styles.get(first.recipe)}-${elektronNote(first.recipe.midi)}`,
           serialisePresets(presets),
+          deps.tableOptions(),
         ),
       );
     },

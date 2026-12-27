@@ -1,5 +1,7 @@
 import type { Layer, ParamId, Recipe, SourceKind } from './recipe.ts';
 import { makeLayer, makeRecipe, NO_PINS } from './recipe.ts';
+import type { Table } from './table.ts';
+import { makeTable } from './table.ts';
 
 export const STYLE_IDS = [
   'acid',
@@ -162,11 +164,13 @@ export interface FactoryPreset {
   name: string;
   style: StyleId;
   recipe: Recipe;
+  table: Table;
 }
 
 interface PresetExtra {
   layers?: Partial<Layer>[];
   pins?: Record<number, number>;
+  table?: Partial<Table>;
 }
 
 type PresetEntry = [string, StyleId, SourceKind, Partial<Record<ParamId, number>>, PresetExtra?];
@@ -251,6 +255,32 @@ const PRESET_TABLE: readonly PresetEntry[] = [
     { sync: 0.4, clip: 0.5, drive: 0.5 },
     { layers: [{ source: 'fm', mode: 'ring', level: 0.5, colour: 0.4, ratio: 5 }] },
   ],
+  [
+    'Acid Sweep',
+    'acid',
+    'saw',
+    { drive: 0.25, cutoff: 0.35, reso: 0.8 },
+    { table: { motion: 0.9 } },
+  ],
+  ['Sub Swell', 'sub', 'sine', { drive: 0.1, sub: 0.4, cutoff: 0.4 }, { table: { motion: 0.8 } }],
+  [
+    'Chord Drift',
+    'stab',
+    'organ',
+    { colour: 0.15, drive: 0.1 },
+    { layers: [{ source: 'saw', level: 0.4, multiple: 3 }], table: { motion: 0.7 } },
+  ],
+  [
+    'Fog Bank',
+    'drone',
+    'noise',
+    { colour: 0.35, scatter: 0.6, cutoff: 0.8 },
+    { table: { motion: 0.9, path: 'return' } },
+  ],
+  ['Struck Rail', 'metallic', 'metal', { ratio: 3, colour: 0.9 }, { table: { motion: 0.9 } }],
+  ['Aah to Ooh', 'vocal', 'vowel', { colour: 0 }, { table: { motion: 1 } }],
+  ['Boot Sequence', 'chip', 'chip', { colour: 0, bits: 0.4 }, { table: { motion: 1, waves: 16 } }],
+  ['Meltdown', 'industrial', 'saw', { drive: 0.4, fold: 0.15 }, { table: { motion: 1 } }],
 ];
 
 export const FACTORY_PRESETS: readonly FactoryPreset[] = PRESET_TABLE.map(
@@ -265,6 +295,7 @@ export const FACTORY_PRESETS: readonly FactoryPreset[] = PRESET_TABLE.map(
       layers: (extra?.layers ?? []).map(makeLayer),
       pins: NO_PINS.map((_, i) => extra?.pins?.[i + 1] ?? null),
     }),
+    table: makeTable(extra?.table),
   }),
 );
 

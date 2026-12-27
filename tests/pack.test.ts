@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { fileStem } from '../src/export/naming.ts';
 import type { PackFormat } from '../src/export/pack.ts';
 import { exportPack } from '../src/export/pack.ts';
+import { DEFAULT_TABLE_OPTIONS, tableStem } from '../src/export/table.ts';
 import { DEFAULT_CUSTOM } from '../src/export/targets.ts';
 import { makeRecipe } from '../src/model/recipe.ts';
+import { makeTable, NO_TABLE } from '../src/model/table.ts';
 import type { UserPreset } from '../src/state/presets.ts';
 import { parsePresets, serialisePresets } from '../src/state/presets.ts';
 
@@ -22,6 +24,7 @@ const presets: UserPreset[] = recipes.map((recipe, i) => ({
   style: 'acid',
   recipe,
   locks: [],
+  table: NO_TABLE,
 }));
 
 describe('exportPack', () => {
@@ -50,6 +53,28 @@ describe('exportPack', () => {
     expect(file.name).toBe('vagverk-pack_sounds_3.zip');
     expect(Object.keys(unzipSync(file.bytes)).sort()).toEqual(
       [...stems.map((stem) => `${stem}.wav`), 'vagverk-presets.json', 'README.txt'].sort(),
+    );
+  });
+
+  it('writes a sound that is not moving as before', () => {
+    const still = items.map(({ recipe }) => ({
+      recipe,
+      sound: { recipe, style: 'acid' as const, table: NO_TABLE },
+    }));
+    expect(exportPack(still, devices, 'x', '').bytes).toEqual(
+      exportPack(items, devices, 'x', '').bytes,
+    );
+  });
+
+  it('writes a moving sound as a table per target', () => {
+    const recipe = recipes[0]!;
+    const sound = { recipe, style: 'acid' as const, table: makeTable({ motion: 1, waves: 4 }) };
+    const file = exportPack([{ recipe, sound }], devices, 'x', '');
+    expect(Object.keys(unzipSync(file.bytes))).toEqual(
+      expect.arrayContaining([
+        `Digitakt II/${tableStem(sound, 'digitakt2', DEFAULT_TABLE_OPTIONS)}.wav`,
+        `Tonverk/${tableStem(sound, 'tonverk', DEFAULT_TABLE_OPTIONS)}.wav`,
+      ]),
     );
   });
 

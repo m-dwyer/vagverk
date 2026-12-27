@@ -2,9 +2,13 @@ import { strToU8, zipSync } from 'fflate';
 import { renderLoop } from '../dsp/render.ts';
 import { displayNote, midiToHz } from '../model/pitch.ts';
 import type { Recipe } from '../model/recipe.ts';
+import type { Sound } from '../model/table.ts';
+import { isMoving } from '../model/table.ts';
 import { fileStem } from './naming.ts';
+import type { TableOptions, TableTarget } from './table.ts';
+import { DEFAULT_TABLE_OPTIONS, encodeWaves, soundWaves, tableStem } from './table.ts';
 import type { ExportFormat, Target } from './targets.ts';
-import { TARGETS } from './targets.ts';
+import { TARGETS, tableSetup } from './targets.ts';
 import { encodeWav } from './wav.ts';
 
 export interface ExportFile {
@@ -70,6 +74,7 @@ export function exportBoth(recipe: Recipe): ExportFile {
 export interface PackItem {
   recipe: Recipe;
   name?: string;
+  sound?: Sound;
 }
 
 export type PackFormat =
@@ -84,14 +89,32 @@ function packLabel(label: string): string {
   return cleaned || 'sounds';
 }
 
-function uniqueStems(items: readonly PackItem[]): string[] {
-  const seen = new Map<string, number>();
-  return items.map(({ recipe }) => {
-    const stem = fileStem(recipe);
-    const count = (seen.get(stem) ?? 0) + 1;
-    seen.set(stem, count);
-    return count === 1 ? stem : `${stem}-${count}`;
-  });
+function movingSound(item: PackItem): Sound | null {
+  return item.sound && isMoving(item.sound.table) ? item.sound : null;
+}
+
+interface PackOutput {
+  target: TableTarget;
+  prefix: string;
+  format: ExportFormat;
+  seen: Map<string, number>;
+}
+
+function uniqueStem(stem: string, seen: Map<string, number>): string {
+  const count = (seen.get(stem) ?? 0) + 1;
+  seen.set(stem, count);
+  return count === 1 ? stem : `${stem}-${count}`;
+}
+
+function tableSetupLines(items: readonly PackItem[], targets: readonly Target[]): string[] {
+  const counts = new Set(items.flatMap((item) => movingSound(item)?.table.waves ?? []));
+  return [...counts].flatMap((count) =>
+    targets.flatMap((target) => [
+      '',
+      `${target.label}, ${count} waves`,
+      ...tableSetup(target.id, count).map((step, i) => `${i + 1}. ${step}`),
+    ]),
+  );
 }
 
 export function exportPack(
@@ -99,25 +122,56 @@ export function exportPack(
   format: PackFormat,
   label: string,
   presetsJson: string,
+  tableOptions: TableOptions = DEFAULT_TABLE_OPTIONS,
 ): ExportFile {
   const targets = format.kind === 'devices' ? format.targets.map((id) => TARGETS[id]) : [];
-  const outputs =
+  const outputs: PackOutput[] =
     format.kind === 'custom'
-      ? [{ prefix: '', format: format.format }]
-      : targets.map((target) => ({ prefix: `${target.folder}/`, format: target.format }));
-  const stems = uniqueStems(items);
+      ? [{ target: 'custom', prefix: '', format: format.format, seen: new Map() }]
+      : format.targets.map((id) => ({
+          target: id,
+          prefix: `${TARGETS[id].folder}/`,
+          format: TARGETS[id].format,
+          seen: new Map(),
+        }));
   const entries: Record<string, Uint8Array> = {};
-  const sounds = items.map(({ recipe, name }, i) => {
-    const stem = stems[i]!;
-    let cents = 0;
+  const sounds = items.map((item) => {
+    const { recipe, name } = item;
+    const sound = movingSound(item);
+    const tones = sound ? soundWaves(sound) : [];
+    const stems = new Set<string>();
+    let cents: number | null = null;
     for (const output of outputs) {
-      const encoded = encodeRecipe(recipe, output.format);
-      entries[`${output.prefix}${stem}.wav`] = encoded.bytes;
-      cents = encoded.plan.cents;
+      const stem = uniqueStem(
+        sound ? tableStem(sound, output.target, tableOptions) : fileStem(recipe),
+        output.seen,
+      );
+      stems.add(stem);
+      if (sound) {
+        const { midi } = sound.recipe;
+        const encoded = encodeWaves(tones, midi, output.target, tableOptions, output.format);
+        entries[`${output.prefix}${stem}.wav`] = encoded.bytes;
+        cents = encoded.cents ?? cents;
+      } else {
+        const encoded = encodeRecipe(recipe, output.format);
+        entries[`${output.prefix}${stem}.wav`] = encoded.bytes;
+        cents = encoded.plan.cents;
+      }
     }
-    return [stem, ...(name ? [name] : []), `${cents.toFixed(1)} cents`].join(' · ');
+    return [
+      [...stems].join(', '),
+      ...(name ? [name] : []),
+      ...(cents === null ? [] : [`${cents.toFixed(1)} cents`]),
+    ].join(' · ');
   });
+  const still = items.some((item) => !movingSound(item));
+  const readme = [
+    ...sounds,
+    ...(still ? setupLines(targets) : []),
+    ...tableSetupLines(items, targets),
+    '',
+  ];
   entries['vagverk-presets.json'] = strToU8(presetsJson);
-  entries['README.txt'] = strToU8([...sounds, ...setupLines(targets), ''].join('\n'));
+  entries['README.txt'] = strToU8(readme.join('\n'));
   return zipFile(`vagverk-pack_${packLabel(label)}_${items.length}.zip`, entries);
 }

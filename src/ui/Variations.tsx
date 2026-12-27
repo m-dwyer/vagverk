@@ -24,6 +24,14 @@ export function Variations() {
           >
             {kept() > 0 ? `Export ${kept()} kept` : `Export all ${items().length}`}
           </button>
+          <button
+            type="button"
+            class="button"
+            disabled={items().length === 0}
+            onClick={() => studio.variations.exportChain()}
+          >
+            Export as one chain
+          </button>
           <button type="button" class="button" onClick={() => studio.variations.close()}>
             Close
           </button>

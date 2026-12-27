@@ -1,5 +1,7 @@
 import type { Ticker } from 'pixi.js';
 import { Application, Container, Graphics } from 'pixi.js';
+import type { TerrainTable } from './terrain.ts';
+import { createTerrain } from './terrain.ts';
 
 export interface ScopeFrame {
   wave: Float64Array; // 512 points of one cycle, peak 1
@@ -11,10 +13,15 @@ export interface ScopeColours {
   bars: string;
   playhead: string;
   grid: string;
+  screen: string;
+  pin: string;
 }
 
 export interface Scope {
   update(frame: ScopeFrame): void;
+  setTable(t: TerrainTable | null): void;
+  setPosition(p: number): void;
+  setView(v: 'wave' | 'table'): void;
   setColours(c: ScopeColours): void;
   destroy(): void;
 }
@@ -22,6 +29,8 @@ export interface Scope {
 const SIDE = 24;
 const GAP = 2;
 const GHOST_MS = 600;
+// Frames closer together than this are one continuous movement, which gets no ghost.
+const GHOST_GAP_MS = 100;
 const DOT_CYCLES_PER_SECOND = 0.5;
 const SETTLED = 1e-4;
 
@@ -65,8 +74,9 @@ export async function createScope(
   const ghost = new Graphics();
   const trace = new Graphics();
   const playhead = new Graphics();
+  const terrain = createTerrain(initialColours);
   const root = new Container();
-  root.addChild(grid, bars, ghost, trace, playhead);
+  root.addChild(grid, bars, ghost, trace, playhead, terrain.container);
   app.stage.addChild(root);
 
   let targetWave = new Float64Array(0);
@@ -83,6 +93,8 @@ export async function createScope(
   let width = 0;
   let height = 0;
   let destroyed = false;
+  let view: 'wave' | 'table' = 'wave';
+  let lastUpdate = Number.NEGATIVE_INFINITY;
 
   function strokeWave(
     g: Graphics,
@@ -155,18 +167,27 @@ export async function createScope(
       if (ghostAge >= GHOST_MS) ghostWave = null;
     }
 
-    const sounding = !reducedMotion && getPhase() > 0;
+    const showTable = view === 'table' && !terrain.empty;
+    const sounding = !showTable && !reducedMotion && getPhase() > 0;
     if (sounding) dot = (dot + (dt / 1000) * DOT_CYCLES_PER_SECOND) % 1;
     const soundingChanged = sounding !== wasSounding;
     wasSounding = sounding;
 
-    const moving = waveMoving || barsMoving || ghostVisible || sounding || soundingChanged;
+    const waveViewMoving = waveMoving || barsMoving || ghostVisible || sounding;
+    const moving = (!showTable && waveViewMoving) || soundingChanged;
     if (!dirty && !resized && !moving) return;
     if (width <= 0 || height <= 0) return;
     dirty = false;
 
     if (resized || gridDirty) drawGrid();
     gridDirty = false;
+    terrain.container.visible = showTable;
+    for (const layer of [grid, bars, ghost, trace, playhead]) layer.visible = !showTable;
+    if (showTable) {
+      terrain.draw(width, height);
+      app.render();
+      return;
+    }
     drawBars();
     ghost.clear();
     if (ghostWave) {
@@ -183,7 +204,10 @@ export async function createScope(
   return {
     update(frame) {
       if (destroyed) return;
-      if (!reducedMotion && targetWave.length > 0) {
+      const now = performance.now();
+      const continuous = now - lastUpdate < GHOST_GAP_MS;
+      lastUpdate = now;
+      if (!reducedMotion && !continuous && targetWave.length > 0) {
         ghostWave = targetWave;
         ghostAge = 0;
       }
@@ -197,7 +221,23 @@ export async function createScope(
       }
       dirty = true;
     },
+    setTable(t) {
+      if (destroyed) return;
+      terrain.setTable(t);
+      dirty = true;
+    },
+    setPosition(p) {
+      if (destroyed) return;
+      terrain.setPosition(p);
+      dirty = true;
+    },
+    setView(v) {
+      view = v;
+      dirty = true;
+    },
     setColours(c) {
+      if (destroyed) return;
+      terrain.setColours(c);
       colours = c;
       dirty = true;
       gridDirty = true;

@@ -28,7 +28,7 @@ export function Macros() {
               min={0}
               max={1}
               step={0.01}
-              value={studio.doc().recipe.macros[id]}
+              value={studio.active().macros[id]}
               origin={ORIGINS[id]}
               onInput={(v) => studio.previewMacro(id, v)}
               onChange={() => studio.endGesture()}
@@ -44,6 +44,28 @@ export function Macros() {
           </div>
         )}
       </For>
+      <div class="macro macro-wide">
+        <label for="macro-motion">Motion</label>
+        <Range
+          id="macro-motion"
+          name="macro-motion"
+          min={0}
+          max={1}
+          step={0.01}
+          value={studio.doc().table.motion}
+          origin={0}
+          onInput={(v) => studio.previewMotion(v)}
+          onChange={() => studio.endGesture()}
+          onDblClick={() => {
+            studio.previewMotion(0);
+            studio.endGesture();
+          }}
+        />
+        <div class="macro-ends">
+          <span>Still</span>
+          <span>Moving</span>
+        </div>
+      </div>
     </div>
   );
 }

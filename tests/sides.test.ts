@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { makeRecipe } from '../src/model/recipe.ts';
+import { styleStart } from '../src/model/styles.ts';
+import { autoEnd, makeTable } from '../src/model/table.ts';
+import {
+  activeRecipe,
+  automaticEnd,
+  copyStartToEnd,
+  swapEnds,
+  writeActive,
+  writeMidi,
+} from '../src/state/sides.ts';
+import type { Doc } from '../src/state/studio.ts';
+
+const start = styleStart('acid', 36);
+const doc: Doc = {
+  recipe: start,
+  style: 'acid',
+  presetName: null,
+  locks: [],
+  table: makeTable({ motion: 0.5 }),
+};
+const other = makeRecipe({
+  ...start,
+  source: start.source === 'sine' ? 'saw' : 'sine',
+  layers: [...start.layers],
+  pins: [...start.pins],
+});
+
+describe('sides', () => {
+  it('fixes an automatic end when written, leaving the start alone', () => {
+    const next = writeActive(doc, 'end', other);
+    expect(next.table.end).toEqual(other);
+    expect(next.recipe).toBe(doc.recipe);
+    expect(activeRecipe(next, 'end')).toEqual(other);
+  });
+
+  it('changes the pitch of both sounds', () => {
+    const next = writeMidi(writeActive(doc, 'end', other), 48);
+    expect(next.recipe.midi).toBe(48);
+    expect(next.table.end?.midi).toBe(48);
+  });
+
+  it('returns the original sound after swapping twice', () => {
+    const once = swapEnds(doc);
+    expect(once.recipe).toEqual(autoEnd(start, 'acid'));
+    expect(once.table.end).toEqual(start);
+    const twice = swapEnds(once);
+    expect(twice.recipe).toEqual(start);
+    expect(twice.table.end).toEqual(autoEnd(start, 'acid'));
+  });
+
+  it('copies the start to the end and starts the movement', () => {
+    const still: Doc = { ...doc, table: makeTable() };
+    const next = copyStartToEnd(still);
+    expect(next.table.end).toEqual(start);
+    expect(next.table.motion).toBe(1);
+    expect(copyStartToEnd(doc).table.motion).toBe(0.5);
+    expect(copyStartToEnd(next)).toBe(next);
+  });
+
+  it('goes back to an automatic end', () => {
+    expect(automaticEnd(writeActive(doc, 'end', other)).table.end).toBeNull();
+    expect(automaticEnd(doc)).toBe(doc);
+  });
+
+  it('returns the same object when writing the same value', () => {
+    expect(writeActive(doc, 'start', start)).toBe(doc);
+    expect(writeActive(doc, 'end', activeRecipe(doc, 'end'))).toBe(doc);
+    expect(writeMidi(doc, start.midi)).toBe(doc);
+  });
+});

@@ -1,6 +1,8 @@
 import { For, Show, useContext } from 'solid-js';
-import type { ExportFormat, Target } from '../export/targets.ts';
-import { formatSummary, TARGETS } from '../export/targets.ts';
+import type { WaveSize } from '../export/table.ts';
+import { WAVE_SIZES } from '../export/table.ts';
+import type { ExportFormat } from '../export/targets.ts';
+import { TARGETS } from '../export/targets.ts';
 import type { ExportChoice } from '../state/studio.ts';
 import { StudioContext } from '../state/studio.ts';
 import { Select } from './Pitch.tsx';
@@ -34,13 +36,24 @@ const LEVELS = [
 export function ExportPanel() {
   const studio = useContext(StudioContext);
 
-  const targets = (): readonly Target[] => {
+  const targets = (): readonly ('digitakt2' | 'tonverk')[] => {
     const choice = studio.exportChoice();
     if (choice === 'custom') return [];
-    return choice === 'both' ? [TARGETS.digitakt2, TARGETS.tonverk] : [TARGETS[choice]];
+    return choice === 'both' ? ['digitakt2', 'tonverk'] : [choice];
   };
-  const fileName = () =>
-    studio.exportChoice() === 'both' ? `vagverk_${studio.stem()}.zip` : `${studio.stem()}.wav`;
+  const buttonText = () => {
+    const choice = studio.exportChoice();
+    if (choice === 'both') return 'Export both as ZIP';
+    if (!studio.moving()) return 'Export WAV';
+    return choice === 'digitakt2' ? 'Export chain' : 'Export wavetable';
+  };
+  // The store raises a larger size back to 512 while stepping, so those cannot be picked.
+  const waveSizes = () =>
+    WAVE_SIZES.map((size) => ({
+      value: String(size),
+      label: String(size),
+      disabled: studio.tableOptions().stepped && size > 512,
+    }));
   const update = (change: Partial<ExportFormat>) =>
     studio.setCustomFormat({ ...studio.customFormat(), ...change });
 
@@ -68,19 +81,18 @@ export function ExportPanel() {
         </div>
       </fieldset>
 
-      <p class="file-name">{fileName()}</p>
+      <p class="file-name">{studio.fileName()}</p>
 
-      <For each={targets()}>
-        {(target) => (
+      <For each={studio.exportSummaries()}>
+        {(summary) => (
           <p class="help">
-            <Show when={studio.exportChoice() === 'both'}>{target.label}: </Show>
-            {formatSummary(target.format)}
+            <Show when={studio.exportChoice() === 'both'}>{summary.label}: </Show>
+            {summary.text}
           </p>
         )}
       </For>
 
       <Show when={studio.exportChoice() === 'custom'}>
-        <p class="help">{formatSummary(studio.customFormat())}</p>
         <div class="fields">
           <Select
             id="custom-rate"
@@ -124,17 +136,41 @@ export function ExportPanel() {
       </Show>
 
       <button type="button" class="button accent large" onClick={() => studio.exportNow()}>
-        {studio.exportChoice() === 'both' ? 'Export both as ZIP' : 'Export WAV'}
+        {buttonText()}
       </button>
+
+      <Show when={studio.moving() && studio.exportChoice() !== 'digitakt2'}>
+        <Select
+          id="table-wave-size"
+          label="Wave size"
+          value={String(studio.tableOptions().waveSize)}
+          options={waveSizes()}
+          onChange={(v) => studio.setTableOptions({ waveSize: Number(v) as WaveSize })}
+        />
+        <label class="check" for="table-stepped">
+          <input
+            type="checkbox"
+            id="table-stepped"
+            name="table-stepped"
+            aria-describedby="table-stepped-help"
+            checked={studio.tableOptions().stepped}
+            onChange={(e) => studio.setTableOptions({ stepped: e.currentTarget.checked })}
+          />
+          Step between waves instead of gliding
+        </label>
+        <p class="help" id="table-stepped-help">
+          Steps need 512 samples or fewer.
+        </p>
+      </Show>
 
       <For each={targets()}>
         {(target) => (
           <div class="setup">
             <Show when={studio.exportChoice() === 'both'}>
-              <h2 class="setup-title">{target.label}</h2>
+              <h2 class="setup-title">{TARGETS[target].label}</h2>
             </Show>
             <ol class="steps">
-              <For each={target.setup}>{(step) => <li>{step}</li>}</For>
+              <For each={studio.setupFor(target)}>{(step) => <li>{step}</li>}</For>
             </ol>
           </div>
         )}
