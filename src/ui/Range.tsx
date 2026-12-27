@@ -32,7 +32,7 @@ export function Range(props: {
         '--b': String(Math.max(position(), origin())),
         // From the left edge the fill has to cover the half thumb too, or a stub stays unlit.
         '--start':
-          origin() === 0 ? '0px' : 'calc(var(--thumb) / 2 + var(--a) * (100% - var(--thumb)))',
+          origin() === 0 ? '0px' : 'calc(var(--thumb-w) / 2 + var(--a) * (100% - var(--thumb-w)))',
       }}
       onInput={(e) => props.onInput(e.currentTarget.valueAsNumber)}
       onChange={() => props.onChange?.()}

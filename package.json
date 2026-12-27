@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@fontsource-variable/familjen-grotesk": "^6.0.0",
+    "@fontsource-variable/inter": "^6.0.0",
     "@fontsource-variable/spline-sans-mono": "^6.0.0",
     "@solidjs/web": "^2.0.6",
     "fflate": "^0.8.4",

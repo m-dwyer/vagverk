@@ -10,6 +10,7 @@ export interface ScopeColours {
   trace: string;
   bars: string;
   playhead: string;
+  grid: string;
 }
 
 export interface Scope {
@@ -107,7 +108,7 @@ export async function createScope(
       .lineTo(width - SIDE, waveHeight / 2)
       .moveTo(width / 2, 0)
       .lineTo(width / 2, waveHeight)
-      .stroke({ width: 1, color: '#ffffff', alpha: 0.12, join: 'round' });
+      .stroke({ width: 1, color: colours.grid, alpha: 0.16, join: 'round' });
   }
 
   function drawBars(): void {

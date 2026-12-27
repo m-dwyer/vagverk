@@ -1,16 +1,4 @@
-/* Colours come from themes.css; these are shared by every theme. */
-:root {
-  --line: color-mix(in srgb, var(--edge) 45%, transparent);
-  --control: 40px;
-  --r: 3px;
-  --thumb: 14px;
-}
-
-@media (pointer: coarse) {
-  :root {
-    --control: 44px;
-  }
-}
+/* Colours come from palettes.css, shape and type from forms.css. */
 
 /* Base */
 
@@ -22,14 +10,15 @@
 
 html {
   scroll-padding-bottom: 200px;
+  font-size: var(--base);
 }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Familjen Grotesk Variable", sans-serif;
-  font-size: 16px;
+  font-family: var(--font);
+  font-size: 1rem;
   line-height: 1.4;
 }
 
@@ -126,8 +115,8 @@ p {
 }
 
 .title {
-  font-size: 1.75rem;
-  font-weight: 700;
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
 }
 
 .preset-name {
@@ -149,40 +138,72 @@ p {
   border: 0;
 }
 
-/* Theme picker: the ring takes the current theme's accent, not the swatch's own. */
+/* Look menu */
 
-.theme-picker {
-  --ring: var(--accent);
+.popover {
+  position: fixed;
+  inset: auto;
+  top: 64px;
+  right: max(24px, calc((100vw - 1280px) / 2 + 24px));
+  width: min(320px, calc(100vw - 32px));
+  max-height: calc(100dvh - 128px);
+  margin: 0;
+  padding: 14px;
+  overflow-y: auto;
+  border: var(--panel-edge);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--text);
+}
+
+/* Only when open, or the display would override the browser hiding a closed popover. */
+.popover:popover-open {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The ring and names take the page's colours, not the swatch's own. */
+.popover fieldset:has(.swatch) {
+  --ring: var(--accent);
+  --swatch-name: var(--text);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .swatch {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--control);
-  height: var(--control);
-  border-radius: var(--r);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  border-radius: var(--r-control);
+  color: var(--swatch-name);
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
 .swatch:has(:focus-visible) {
   outline: 2px solid var(--ring);
-  outline-offset: -2px;
+  outline-offset: 4px;
 }
 
 .swatch-face {
-  width: 22px;
-  height: 22px;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 44px;
+  overflow: hidden;
   border: 1px solid var(--edge);
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--bg) 50%, var(--accent) 50%);
+  border-radius: var(--r-control);
+  background: linear-gradient(to right, var(--screen) 66%, var(--bg) 66%);
 }
 
 .swatch:has(:checked) .swatch-face {
   outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 /* Buttons */
@@ -192,7 +213,7 @@ p {
   min-width: var(--control);
   padding: 6px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--r);
+  border-radius: var(--r-control);
   background: transparent;
   color: var(--text);
   cursor: pointer;
@@ -207,10 +228,17 @@ p {
   cursor: default;
 }
 
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  padding-inline: 0;
+}
+
 .primary {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--bg);
+  border-color: var(--primary-edge);
+  background: var(--primary-bg);
+  color: var(--primary-text);
   font-weight: 600;
 }
 
@@ -222,7 +250,7 @@ p {
 }
 
 .large {
-  min-height: 52px;
+  min-height: max(var(--control-large), var(--control));
   font-size: 1.125rem;
 }
 
@@ -245,11 +273,12 @@ p {
 .segmented,
 .style-row,
 .source-grid {
-  gap: 1px;
-  padding: 1px;
+  gap: var(--strip-gap);
+  padding: var(--strip-pad);
   overflow: hidden;
-  border-radius: var(--r);
-  background: color-mix(in srgb, var(--edge) 45%, var(--bg));
+  border-radius: var(--r-control);
+  background: var(--strip-bg);
+  box-shadow: var(--strip-border);
 }
 
 .segmented {
@@ -278,13 +307,15 @@ p {
   justify-content: center;
   min-height: var(--control);
   padding: 6px 10px;
-  background: var(--bg);
+  border-radius: var(--cell-r);
+  background: var(--cell-bg);
   color: var(--dim);
   text-align: center;
   cursor: pointer;
 }
 
-:where(.panel-out) .option {
+/* Opaque cells take the colour of the panel they sit on; soft cells stay clear. */
+:where([data-style="faceplate"], [data-style="mono"]) :where(.panel-out, .popover) .option {
   background: var(--panel);
 }
 
@@ -294,9 +325,9 @@ p {
 
 /* A stroke instead of a weight change, so the text does not shift. */
 .option:has(:checked) {
-  background: var(--raise);
-  color: var(--text);
-  box-shadow: inset 0 -3px 0 var(--accent);
+  background: var(--on-bg);
+  color: var(--on-text);
+  box-shadow: var(--on-shadow);
   -webkit-text-stroke: 0.3px;
 }
 
@@ -335,25 +366,25 @@ p {
 }
 
 .range::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
+  height: var(--track-h);
+  border-radius: min(2px, var(--r-control));
   background: linear-gradient(
     to right,
     var(--track) var(--start),
-    var(--accent) 0 calc(var(--thumb) / 2 + var(--b) * (100% - var(--thumb))),
+    var(--accent) 0 calc(var(--thumb-w) / 2 + var(--b) * (100% - var(--thumb-w))),
     var(--track) 0
   );
 }
 
 .range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: var(--thumb);
-  height: 24px;
-  margin-top: -10px;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
+  margin-top: calc((var(--track-h) - var(--thumb-h)) / 2);
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--thumb-r);
   background:
-    linear-gradient(var(--bg), var(--bg)) center / 2px 12px no-repeat,
+    linear-gradient(var(--bg), var(--bg)) center / 2px var(--thumb-notch) no-repeat,
     var(--text);
 }
 
@@ -366,23 +397,23 @@ p {
 }
 
 .range::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
+  height: var(--track-h);
+  border-radius: min(2px, var(--r-control));
   background: linear-gradient(
     to right,
     var(--track) var(--start),
-    var(--accent) 0 calc(var(--thumb) / 2 + var(--b) * (100% - var(--thumb))),
+    var(--accent) 0 calc(var(--thumb-w) / 2 + var(--b) * (100% - var(--thumb-w))),
     var(--track) 0
   );
 }
 
 .range::-moz-range-thumb {
-  width: var(--thumb);
-  height: 24px;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--thumb-r);
   background:
-    linear-gradient(var(--bg), var(--bg)) center / 2px 12px no-repeat,
+    linear-gradient(var(--bg), var(--bg)) center / 2px var(--thumb-notch) no-repeat,
     var(--text);
 }
 
@@ -448,6 +479,7 @@ p {
   flex-direction: column;
   gap: 14px;
   padding: 14px 16px;
+  border: var(--panel-edge);
   border-radius: var(--r);
   background: var(--panel);
 }
@@ -476,7 +508,7 @@ p {
   min-height: var(--control);
   padding: 6px 10px;
   border: 1px solid var(--line);
-  border-radius: var(--r);
+  border-radius: var(--r-control);
   background: var(--bg);
 }
 
@@ -522,7 +554,7 @@ p {
   height: 20px;
   margin: 0;
   border: 1px solid var(--edge);
-  border-radius: var(--r);
+  border-radius: var(--r-control);
   background: var(--bg);
   cursor: pointer;
 }
@@ -567,7 +599,7 @@ p {
   width: 100%;
   height: clamp(170px, 27vh, 340px);
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: var(--panel-edge);
   border-radius: var(--r);
   background: var(--screen);
 }
@@ -678,7 +710,7 @@ p {
   height: 100%;
   padding: 0 0 4px;
   border: 0;
-  border-radius: 0 0 var(--r) var(--r);
+  border-radius: 0 0 var(--key-r) var(--key-r);
   background: var(--key-white);
   color: var(--key-black);
   font-size: 0.75rem;
@@ -742,7 +774,7 @@ p {
   max-height: calc(100dvh - 32px);
   padding: 20px;
   overflow-y: auto;
-  border: 1px solid var(--edge);
+  border: var(--panel-edge);
   border-radius: var(--r);
   background: var(--panel);
   color: var(--text);
@@ -1062,7 +1094,7 @@ p {
   width: 32px;
   height: 32px;
   border: 1px solid var(--line);
-  border-radius: var(--r);
+  border-radius: var(--r-control);
 }
 
 .lock-icon {
@@ -1085,7 +1117,7 @@ p {
 
 .harmonics-display {
   padding: 8px;
-  border: 1px solid var(--line);
+  border: var(--panel-edge);
   border-radius: var(--r);
   background: var(--screen);
 }
@@ -1149,6 +1181,12 @@ p {
     padding: 16px;
   }
 
+  .popover {
+    top: 112px;
+    right: 16px;
+    max-height: calc(100dvh - 128px);
+  }
+
   .source-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -1168,11 +1206,11 @@ p {
 
 @media (max-width: 419px) {
   .header-actions {
-    gap: 6px;
+    gap: 5px;
   }
 
-  .header-actions .button {
-    padding-inline: 10px;
+  .header-actions .button:not(.icon-button) {
+    padding-inline: 9px;
   }
 
   .style-row {
@@ -1182,4 +1220,59 @@ p {
   .source-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* Soft */
+
+[data-style="soft"] :is(h1, h2, h3, h4) {
+  letter-spacing: -0.011em;
+}
+
+[data-style="soft"] .button:where(:not(.primary, .accent, .play-on)) {
+  background: color-mix(in srgb, var(--raise) 55%, var(--bg));
+}
+
+[data-style="soft"] .button:where(:not(.primary, .accent, .play-on)):hover:where(:not(:disabled)) {
+  background: var(--raise);
+}
+
+/* A panel-coloured tray would vanish on a panel. */
+[data-style="soft"] :is(.panel-out, .popover) .segmented {
+  background: var(--bg);
+}
+
+[data-style="soft"] .transport {
+  bottom: 12px;
+  border: var(--panel-edge);
+  border-radius: var(--r);
+}
+
+/* Hides the content scrolling through the gap under the floating bar. */
+[data-style="soft"] .transport::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% + 1px) -1px auto;
+  height: 14px;
+  background: var(--bg);
+}
+
+[data-style="soft"] :is(.transport, .popover, .dialog) {
+  box-shadow: 0 6px 20px rgb(0 0 0 / var(--shade));
+}
+
+/* Mono */
+
+[data-style="mono"] :focus-visible,
+[data-style="mono"] :is(.option, .swatch):has(:focus-visible) {
+  outline-width: 1px;
+}
+
+/* The accent outline would vanish on the accent fill. */
+[data-style="mono"] .option:has(:checked):has(:focus-visible) {
+  outline-color: var(--on-accent);
+}
+
+[data-style="mono"] .option:hover:not(:has(:checked)),
+[data-style="mono"] .button:where(:not(.accent, .play-on)):hover:where(:not(:disabled)) {
+  color: var(--accent);
 }

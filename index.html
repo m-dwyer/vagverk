@@ -8,19 +8,24 @@
       name="description"
       content="Make single-cycle waveforms for the Elektron Digitakt II and Tonverk."
     />
-    <meta name="theme-color" content="#191a1c" />
+    <meta name="theme-color" content="#1c1d26" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23191a1c'/%3E%3Cpath d='M5 16L16 7V25L27 16' fill='none' stroke='%23ff5c38' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231c1d26'/%3E%3Cpath d='M5 16L16 7V25L27 16' fill='none' stroke='%239aa2f0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
     <script>
-      try {
-        const theme = localStorage.getItem('vagverk.theme.v1');
-        if (['hardware', 'night', 'daylight', 'falu'].includes(theme)) {
-          document.documentElement.dataset.theme = theme;
+      {
+        const colours = ['dusk', 'sage', 'mist', 'steel', 'amber', 'daylight'];
+        const forms = ['soft', 'faceplate', 'mono'];
+        let look = {};
+        try {
+          look = JSON.parse(localStorage.getItem('vagverk.look.v1')) ?? {};
+        } catch {
+          // storage unavailable or corrupt: use the default look
         }
-      } catch {
-        // storage unavailable: keep the default theme
+        const root = document.documentElement;
+        root.dataset.colour = colours.includes(look.colour) ? look.colour : 'dusk';
+        root.dataset.style = forms.includes(look.form) ? look.form : 'soft';
       }
     </script>
   </head>

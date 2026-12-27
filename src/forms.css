@@ -1,0 +1,102 @@
+/* Styles: shape, type and control sizes. Colours come from palettes.css. */
+
+:root,
+[data-style="soft"] {
+  --font: "Inter Variable", system-ui, sans-serif;
+  --base: 93.75%;
+  --control: 34px;
+  --control-large: 40px;
+  --r: 10px;
+  --r-control: 7px;
+  --strip-pad: 3px;
+  --strip-gap: 2px;
+  --strip-bg: var(--panel);
+  --strip-border: inset 0 0 0 1px var(--line);
+  --cell-r: 5px;
+  --cell-bg: transparent;
+  --on-bg: var(--raise);
+  --on-text: var(--text);
+  --on-shadow: 0 1px 2px rgb(0 0 0 / var(--shade)), inset 0 0 0 1px var(--line);
+  --primary-bg: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  --primary-text: var(--text);
+  --primary-edge: color-mix(in srgb, var(--accent) 45%, var(--bg));
+  --thumb-w: 16px;
+  --thumb-h: 16px;
+  --thumb-r: 50%;
+  --thumb-notch: 0px;
+  --track-h: 4px;
+  --key-r: 5px;
+  --title-size: 1.25rem;
+  --title-weight: 600;
+  --line: color-mix(in srgb, var(--edge) 32%, transparent);
+  --panel-edge: 1px solid var(--line);
+}
+
+[data-style="faceplate"] {
+  --font: "Familjen Grotesk Variable", sans-serif;
+  --base: 100%;
+  --control: 40px;
+  --control-large: 52px;
+  --r: 3px;
+  --r-control: 3px;
+  --strip-pad: 1px;
+  --strip-gap: 1px;
+  --strip-bg: color-mix(in srgb, var(--edge) 45%, var(--bg));
+  --strip-border: none;
+  --cell-r: 0px;
+  --cell-bg: var(--bg);
+  --on-bg: var(--raise);
+  --on-text: var(--text);
+  --on-shadow: inset 0 -3px 0 var(--accent);
+  --primary-bg: var(--text);
+  --primary-text: var(--bg);
+  --primary-edge: var(--text);
+  --thumb-w: 14px;
+  --thumb-h: 24px;
+  --thumb-r: 2px;
+  --thumb-notch: 12px;
+  --track-h: 4px;
+  --key-r: 3px;
+  --title-size: 1.75rem;
+  --title-weight: 700;
+  --line: color-mix(in srgb, var(--edge) 45%, transparent);
+  --panel-edge: 1px solid var(--line);
+}
+
+[data-style="mono"] {
+  --font: "Spline Sans Mono Variable", monospace;
+  --base: 87.5%;
+  --control: 36px;
+  --control-large: 40px;
+  --r: 0px;
+  --r-control: 0px;
+  --strip-pad: 1px;
+  --strip-gap: 1px;
+  --strip-bg: color-mix(in srgb, var(--edge) 45%, var(--bg));
+  --strip-border: none;
+  --cell-r: 0px;
+  --cell-bg: var(--bg);
+  --on-bg: var(--accent);
+  --on-text: var(--on-accent);
+  --on-shadow: none;
+  --primary-bg: transparent;
+  --primary-text: var(--accent);
+  --primary-edge: var(--accent);
+  --thumb-w: 8px;
+  --thumb-h: 20px;
+  --thumb-r: 0px;
+  --thumb-notch: 0px;
+  --track-h: 2px;
+  --key-r: 0px;
+  --title-size: 1.25rem;
+  --title-weight: 600;
+  --line: color-mix(in srgb, var(--edge) 45%, transparent);
+  --panel-edge: 1px solid var(--edge);
+}
+
+@media (pointer: coarse) {
+  :root,
+  [data-style] {
+    --control: 44px;
+  }
+}

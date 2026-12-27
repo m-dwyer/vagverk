@@ -188,6 +188,9 @@ importers:
       '@fontsource-variable/familjen-grotesk':
         specifier: ^6.0.0
         version: 6.0.0
+      '@fontsource-variable/inter':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource-variable/spline-sans-mono':
         specifier: ^6.0.0
         version: 6.0.0
@@ -309,6 +312,9 @@ packages:
 
   '@fontsource-variable/familjen-grotesk@6.0.0':
     resolution: {integrity: sha512-hWPT/ZYeoq5FqlNn5V+gWbS9coZgfDX3JAO5hkpG2enSdJs8Gf06NcJTH78vMucI8XHcQFGQy+aPnvqLVLU5Xw==}
+
+  '@fontsource-variable/inter@6.0.0':
+    resolution: {integrity: sha512-sMmOXLk3u91uicB3uoUosbHxmCsVDkUmoLLWerjtW84E7GM7+l7UWnL88QpLGBu+Q+LSVGRUAke1POLzaTCFng==}
 
   '@fontsource-variable/spline-sans-mono@6.0.0':
     resolution: {integrity: sha512-GQ1v6iYbDKQRM9Id0+q09VMWopFZUOI4lttgTf1CcVEcFN0iYlX5ammF1kjeEsgxZzX1iqWCvXKxIV1ocdHAnw==}
@@ -1067,6 +1073,8 @@ snapshots:
     optional: true
 
   '@fontsource-variable/familjen-grotesk@6.0.0': {}
+
+  '@fontsource-variable/inter@6.0.0': {}
 
   '@fontsource-variable/spline-sans-mono@6.0.0': {}
 

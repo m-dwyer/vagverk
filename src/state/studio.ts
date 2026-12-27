@@ -26,8 +26,8 @@ import {
 } from '../model/recipe.ts';
 import type { StyleId } from '../model/styles.ts';
 import { FACTORY_PRESETS, STYLE_IDS, STYLES, styleStart } from '../model/styles.ts';
-import type { ThemeId } from '../ui/theme.ts';
-import { applyTheme, parseTheme, THEME_KEY } from '../ui/theme.ts';
+import type { Look } from '../ui/look.ts';
+import { applyLook, LOOK_KEY, parseLook } from '../ui/look.ts';
 import * as history from './history.ts';
 import type { KeyValueStore, UserPreset } from './presets.ts';
 import {
@@ -123,11 +123,11 @@ function readPresets(storage: KeyValueStore): UserPreset[] {
   }
 }
 
-function readTheme(storage: KeyValueStore): ThemeId {
+function readLook(storage: KeyValueStore): Look {
   try {
-    return parseTheme(storage.getItem(THEME_KEY));
+    return parseLook(storage.getItem(LOOK_KEY));
   } catch {
-    return parseTheme(null);
+    return parseLook(null);
   }
 }
 
@@ -151,9 +151,10 @@ export function createStudio(storage: KeyValueStore) {
     noticeId: number;
   } | null>(null);
   const [sounding, setSounding] = createSignal<number | null>(null);
-  const initialTheme = readTheme(storage);
-  const [theme, setThemeId] = createSignal<ThemeId>(initialTheme);
-  applyTheme(initialTheme);
+  // Kept beside the signal, which still holds the old value right after a write.
+  let currentLook = readLook(storage);
+  const [look, setLookValue] = createSignal<Look>(currentLook);
+  applyLook(currentLook);
 
   const doc = createMemo(() => timeline().present);
   const recipe = createMemo(() => doc().recipe);
@@ -354,12 +355,13 @@ export function createStudio(storage: KeyValueStore) {
     setVolume,
     play,
     stop,
-    theme,
-    setTheme(id: ThemeId) {
-      applyTheme(id);
-      setThemeId(id);
+    look,
+    setLook(patch: Partial<Look>) {
+      currentLook = { ...currentLook, ...patch };
+      applyLook(currentLook);
+      setLookValue(currentLook);
       try {
-        storage.setItem(THEME_KEY, id);
+        storage.setItem(LOOK_KEY, JSON.stringify(currentLook));
       } catch {
         reportSaveFailure();
       }

@@ -3,7 +3,7 @@ import { hashRecipe } from '../model/recipe.ts';
 import { FACTORY_PRESETS } from '../model/styles.ts';
 import type { Mode } from '../state/studio.ts';
 import { StudioContext } from '../state/studio.ts';
-import { ThemePicker } from './ThemePicker.tsx';
+import { LookPicker } from './LookPicker.tsx';
 
 const MODES: readonly { id: Mode; label: string }[] = [
   { id: 'instant', label: 'Instant' },
@@ -55,21 +55,43 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
       <div class="header-actions">
         <button
           type="button"
-          class="button"
+          class="button icon-button"
+          aria-label="Undo"
           title="Undo (⌘Z)"
           disabled={!studio.canUndo()}
           onClick={() => studio.undo()}
         >
-          Undo
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="M6 3 3 6l3 3M3 6h6.5a3.5 3.5 0 0 1 0 7H7" />
+          </svg>
         </button>
         <button
           type="button"
-          class="button"
+          class="button icon-button"
+          aria-label="Redo"
           title="Redo (⇧⌘Z)"
           disabled={!studio.canRedo()}
           onClick={() => studio.redo()}
         >
-          Redo
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="m10 3 3 3-3 3M13 6H6.5a3.5 3.5 0 0 0 0 7H9" />
+          </svg>
         </button>
         <button type="button" class="button" onClick={() => props.onPresets()}>
           Presets
@@ -82,7 +104,7 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
         >
           Save preset
         </button>
-        <ThemePicker />
+        <LookPicker />
       </div>
     </header>
   );
