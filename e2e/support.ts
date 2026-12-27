@@ -88,6 +88,46 @@ export async function pickTarget(page: Page, target: 'digitakt2' | 'tonverk' | '
   await expect(page.locator(`#export-${target}`)).toBeChecked();
 }
 
+/** For tests that need silence after a style, a preset or Randomise. */
+export async function autoPlayOff(page: Page) {
+  const box = page.locator('#auto-play');
+  if (await box.isChecked()) await choose(page, 'auto-play');
+  await expect(box).not.toBeChecked();
+}
+
+/**
+ * Waits for a scroll made by the page itself to start and finish. Counted in rendered frames, as a
+ * busy machine can take seconds to draw one.
+ */
+export async function scrollSettled(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        let last = scrollY;
+        let since = performance.now();
+        let frames = 0;
+        let request = 0;
+        const limit = setTimeout(() => {
+          cancelAnimationFrame(request);
+          reject(new Error('The page did not stop scrolling within 60 s'));
+        }, 60_000);
+        const tick = () => {
+          if (scrollY === last) frames++;
+          else {
+            last = scrollY;
+            since = performance.now();
+            frames = 0;
+          }
+          if (frames >= 5 && performance.now() - since >= 300) {
+            clearTimeout(limit);
+            resolve();
+          } else request = requestAnimationFrame(tick);
+        };
+        request = requestAnimationFrame(tick);
+      }),
+  );
+}
+
 export async function setSlider(page: Page, id: string, value: number) {
   await page.locator(`[id="${id}"]`).evaluate((element, next) => {
     (element as HTMLInputElement).value = String(next);

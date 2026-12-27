@@ -1,6 +1,7 @@
 import { createMemo, For, Show, useContext } from 'solid-js';
 import { displayNote } from '../model/pitch.ts';
 import { StudioContext } from '../state/studio.ts';
+import { Notice } from './Notice.tsx';
 import { Range } from './Range.tsx';
 import { NOTE_KEYS } from './shortcuts.ts';
 
@@ -28,7 +29,7 @@ export function Transport() {
 
   const press = (midi: number) => {
     pressed = midi;
-    studio.play(midi);
+    studio.strike(midi);
   };
   const release = (midi: number) => {
     if (pressed !== midi) return;
@@ -38,16 +39,17 @@ export function Transport() {
 
   return (
     <div class="transport">
+      <Notice />
       <button
         type="button"
-        class={['button', 'play', { 'play-on': playing() }]}
+        class={[
+          'button',
+          'play',
+          { 'play-on': playing(), 'play-new': !studio.played() && !playing() },
+        ]}
         data-tip={hits() ? 'play-hit' : 'play'}
         disabled={!studio.supported}
-        onClick={() => {
-          if (hits()) studio.playShot();
-          else if (studio.sounding() === null) studio.play(studio.current().recipe.midi);
-          else studio.stop();
-        }}
+        onClick={() => studio.togglePlay()}
       >
         {playing() ? 'Stop' : 'Play'}
       </button>
@@ -73,7 +75,8 @@ export function Transport() {
               onPointerLeave={() => release(midi)}
               onPointerCancel={() => release(midi)}
               onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== ' ') return;
+                // Prevented already when this Space plays or stops instead.
+                if (e.defaultPrevented || (e.key !== 'Enter' && e.key !== ' ')) return;
                 e.preventDefault();
                 if (!e.repeat) press(midi);
               }}
@@ -107,6 +110,16 @@ export function Transport() {
         <Show when={studio.fx().on}>
           <span class="fx-mark">FX</span>
         </Show>
+        <label class="check" for="auto-play" data-tip="auto-play">
+          <input
+            type="checkbox"
+            id="auto-play"
+            name="auto-play"
+            checked={studio.autoPlay()}
+            onChange={(e) => studio.setAutoPlay(e.currentTarget.checked)}
+          />
+          Auto-play
+        </label>
       </div>
     </div>
   );

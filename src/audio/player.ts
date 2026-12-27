@@ -19,6 +19,7 @@ export interface Player {
   stopShot(): void;
   noteOn(midi: number): void;
   noteOff(): void;
+  wake(): void; // within a gesture, ahead of a note that starts later
   setVolume(value: number): void; // 0..1
   phase(): number; // 0..1 position within one cycle, 0 when silent
   readonly supported: boolean;
@@ -389,6 +390,9 @@ export function createPlayer(): Player {
     },
     onPosition(listener) {
       positionListener = listener;
+    },
+    wake() {
+      if (supported) void ensureContext().resume();
     },
     noteOn(midi) {
       if (!supported) return;

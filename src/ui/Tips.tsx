@@ -78,7 +78,10 @@ export function Tips(props: { help: boolean }) {
       // The help line sticks to the top of the window, and a tip must not sit on it.
       const line = document.querySelector('.help-line-on')?.getBoundingClientRect();
       const onLine = line !== undefined && above < line.bottom && above + height > line.top;
-      const top = above >= EDGE && !onLine ? above : at.bottom + GAP;
+      let top = above >= EDGE && !onLine ? above : at.bottom + GAP;
+      // Nor on the notice above the transport: it goes over that instead.
+      const note = document.querySelector('.transport .notice-body')?.getBoundingClientRect();
+      if (note && top < note.bottom && top + height > note.top) top = note.top - GAP - height;
       box.style.left = `${Math.max(EDGE, Math.min(centred, clientWidth - width - EDGE))}px`;
       box.style.top = `${Math.max(EDGE, Math.min(top, clientHeight - height - EDGE))}px`;
     }

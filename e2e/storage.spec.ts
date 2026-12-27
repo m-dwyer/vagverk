@@ -6,7 +6,12 @@ test.describe('with storage blocked', () => {
   test('says so, and a failed save keeps redo', async ({ app }) => {
     const notice = app.locator('main .notice');
     const failed = "Couldn't save in this browser. Export your presets to keep them.";
-    await expect(notice).toHaveText(failed);
+    const alert = notice.getByRole('alert');
+    await expect(alert).toHaveText(failed);
+    // A failure stays until it is dismissed.
+    await app.waitForTimeout(6000);
+    await expect(alert).toHaveText(failed);
+    await notice.getByRole('button', { name: 'Dismiss' }).click();
     await expect(notice).toHaveText('');
     const redo = app.getByRole('button', { name: 'Redo', exact: true });
     await choose(app, 'style-drone');
@@ -16,7 +21,7 @@ test.describe('with storage blocked', () => {
     await app.locator('#save-name').press('End');
     await app.locator('#save-name').pressSequentially('zz');
     await app.keyboard.press('Enter');
-    await expect(notice).toHaveText(failed);
+    await expect(alert).toHaveText(failed);
     await expect(redo).toBeEnabled();
   });
 });

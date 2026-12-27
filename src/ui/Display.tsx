@@ -1,10 +1,11 @@
-import { createEffect, createMemo, onSettled, useContext } from 'solid-js';
+import { createEffect, createMemo, onSettled, Show, useContext } from 'solid-js';
 import { displayNote, midiToHz } from '../model/pitch.ts';
 import { StudioContext } from '../state/studio.ts';
 import type { Scope, ScopeFrame } from '../viz/scope.ts';
 import { createScope } from '../viz/scope.ts';
 import { CHORD_LABELS } from './labels.ts';
 import { readScopeColours } from './look.ts';
+import { SectionLinks } from './SectionLinks.tsx';
 
 function tuning(cents: number): string {
   if (Math.abs(cents) < 0.05) return 'in tune';
@@ -184,6 +185,9 @@ export function Display() {
         onPointerMove={drag}
       />
       <p class="readout">{readout()}</p>
+      <Show when={studio.mode() === 'deep'}>
+        <SectionLinks />
+      </Show>
     </section>
   );
 }

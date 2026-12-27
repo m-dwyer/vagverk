@@ -8,6 +8,7 @@ import { peakNormalise } from '../dsp/sources.ts';
 import { fileStem } from '../export/naming.ts';
 import { OCTAVE_SETUP, octaveStem, octaveSummary } from '../export/octaves.ts';
 import type { ExportFile, PackFormat, PackItem } from '../export/pack.ts';
+import type { ExportJob } from '../export/run.ts';
 import { shotStem } from '../export/shot.ts';
 import { stackStem, stackSummary } from '../export/stack.ts';
 import type { TableOptions, TableTarget } from '../export/table.ts';
@@ -63,6 +64,7 @@ import {
   savePresets,
   serialisePresets,
 } from './presets.ts';
+import { parseListening } from './settings.ts';
 import { decodeShare, shareUrl } from './share.ts';
 import type { Side } from './sides.ts';
 import {
@@ -105,6 +107,8 @@ interface Session {
   tableOptions: TableOptions;
   octaveSet: boolean;
   fx: FxSettings;
+  autoPlay: boolean;
+  played: boolean;
 }
 
 const DEFAULT_FX: FxSettings = {
@@ -133,6 +137,11 @@ const BAD_LINK = "That link doesn't hold a sound.";
 const COPY_FAILED = "Couldn't copy. The link is in the address bar.";
 const TOO_BIG_FOR_LINK = 'This sound is too big for a link. Save it as a preset instead.';
 const NOTICE_MS = 5000;
+const AUTO_NOTE_MS = 700;
+// For a sound that moves or is a loop.
+const AUTO_LONG_MS = 1600;
+// The exports from the main button, which are confirmed beside it instead of by a notice.
+const MAIN_EXPORTS: readonly ExportJob['kind'][] = ['sound', 'octaves', 'shot'];
 const AUTOSAVE_MS = 300;
 
 function parseFormat(value: unknown): ExportFormat {
@@ -180,6 +189,8 @@ function restoreSession(storage: KeyValueStore): Session {
     exportChoice?: unknown;
     customFormat?: unknown;
     volume?: unknown;
+    autoPlay?: unknown;
+    played?: unknown;
   } = {};
   try {
     saved = JSON.parse(storage.getItem(SESSION_KEY) ?? '{}') ?? {};
@@ -222,6 +233,7 @@ function restoreSession(storage: KeyValueStore): Session {
       typeof saved.volume === 'number' && saved.volume >= 0 && saved.volume <= 1
         ? saved.volume
         : 0.6,
+    ...parseListening(saved),
   };
 }
 
@@ -265,7 +277,13 @@ export function createStudio(storage: KeyValueStore) {
   // Kept beside the signal, so that a note right after a mode change plays the right thing.
   let currentMode = session.mode;
   const [volume, setVolume] = createSignal(session.volume);
-  const [notice, setNotice] = createSignal<{ id: number; text: string } | null>(null);
+  const [notice, setNotice] = createSignal<{ id: number; text: string; error: boolean } | null>(
+    null,
+  );
+  const [autoPlay, setAutoPlayValue] = createSignal(session.autoPlay);
+  const [played, setPlayed] = createSignal(session.played);
+  // The name of the file from the last main export, while it still matches the page.
+  const [exported, setExported] = createSignal<string | null>(null);
   const [deleted, setDeleted] = createSignal<{
     preset: UserPreset;
     index: number;
@@ -325,7 +343,7 @@ export function createStudio(storage: KeyValueStore) {
       runPack(items, label, serialisePresets(presets));
     },
     exportChain: (recipes) =>
-      exporter.run({
+      startExport({
         kind: 'chain',
         recipes,
         target: exportChoice(),
@@ -349,7 +367,20 @@ export function createStudio(storage: KeyValueStore) {
     side() === 'end' ? endSound(recipe(), style(), table()) : recipe(),
   );
 
-  const exporter = createExporting(() => showNotice(EXPORT_FAILED));
+  const startKeys = new WeakMap<ExportJob, string>();
+  const exporter = createExporting(
+    () => showNotice(EXPORT_FAILED, { error: true }),
+    (name, job) => {
+      // A page that changed while the file was made gets the plain notice.
+      if (MAIN_EXPORTS.includes(job.kind) && startKeys.get(job) === exportKey()) setExported(name);
+      else showNotice(`Downloaded ${name}.`);
+    },
+  );
+  function startExport(job: ExportJob) {
+    if (MAIN_EXPORTS.includes(job.kind)) setExported(null);
+    startKeys.set(job, exportKey());
+    exporter.run(job);
+  }
   const shot = createMemo(() => doc().shot);
   const hits = createHits({
     player,
@@ -360,10 +391,10 @@ export function createStudio(storage: KeyValueStore) {
     exportChoice,
     customFormat,
     use: (chosen) => editShot((d) => writeShot(d, chosen)),
-    run: (job) => exporter.run(job),
+    run: startExport,
   });
   function runPack(items: readonly PackItem[], label: string, presetsJson: string) {
-    exporter.run({
+    startExport({
       kind: 'pack',
       items,
       format: packFormat(),
@@ -431,6 +462,16 @@ export function createStudio(storage: KeyValueStore) {
     if (octaves()) return `${octaveStem(sound())}.zip`;
     return exportChoice() === 'both' ? `vagverk_${stem()}.zip` : `${stem()}.wav`;
   });
+  // Everything that the confirmation of an export depends on.
+  const exportKey = createMemo(() =>
+    JSON.stringify([
+      fileName(),
+      exportChoice(),
+      customFormat(),
+      movement.tableOptions(),
+      octaveSet(),
+    ]),
+  );
   const exportSummaries = createMemo((): { label: string; text: string }[] => {
     if (mode() === 'hits') return hits.summaries();
     const choice = exportChoice();
@@ -470,22 +511,22 @@ export function createStudio(storage: KeyValueStore) {
   let noticeCount = 0;
   let saveFailureShown = false;
 
-  function showNotice(text: string): number {
+  function showNotice(text: string, { error = false }: { error?: boolean } = {}): number {
     const id = ++noticeCount;
-    setNotice({ id, text });
+    setNotice({ id, text, error });
     return id;
   }
 
   function reportSaveFailure() {
     if (saveFailureShown) return;
     saveFailureShown = true;
-    showNotice(SAVE_FAILED);
+    showNotice(SAVE_FAILED, { error: true });
   }
 
   function storePresets(next: UserPreset[]): boolean {
     setPresets(next);
     const stored = savePresets(storage, next);
-    if (!stored) showNotice(SAVE_FAILED);
+    if (!stored) showNotice(SAVE_FAILED, { error: true });
     return stored;
   }
 
@@ -576,7 +617,44 @@ export function createStudio(storage: KeyValueStore) {
     };
   }
 
+  // A note from Auto-play is kept out of `sounding`, so Play still reads Play and every other
+  // note simply takes it over.
+  let autoNote = false;
+  let autoTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Forgets the Auto-play note without silencing it, for a note that takes over. */
+  function forgetAutoNote() {
+    movement.whenReady(null);
+    stacking.whenReady(null);
+    clearTimeout(autoTimer);
+    autoNote = false;
+  }
+
+  function endAutoNote() {
+    const on = autoNote;
+    forgetAutoNote();
+    if (on) player.noteOff();
+  }
+
+  function startAutoNote() {
+    endAutoNote();
+    // The player must hold the new sound before the note starts.
+    flush();
+    if (!autoPlay() || sounding() !== null || !player.supported) return;
+    player.wake();
+    const start = () => {
+      if (document.hidden) return;
+      autoNote = true;
+      player.noteOn(current().recipe.midi);
+      autoTimer = setTimeout(endAutoNote, stacked() || moving() ? AUTO_LONG_MS : AUTO_NOTE_MS);
+    };
+    if (stacked()) stacking.whenReady(start);
+    else if (moving()) movement.whenReady(start);
+    else start();
+  }
+
   function play(midi: number) {
+    forgetAutoNote();
     if (currentMode === 'hits') hits.play(midi);
     else player.noteOn(midi);
     setSounding(midi);
@@ -584,12 +662,14 @@ export function createStudio(storage: KeyValueStore) {
 
   // A hit plays itself out; letting go of the key only puts its light out.
   function stop() {
+    endAutoNote();
     if (currentMode !== 'hits') player.noteOff();
     setSounding(null);
   }
 
   function changeMode(next: Mode) {
     if (next === currentMode) return;
+    endAutoNote();
     if (next === 'hits') {
       variations.audition(null);
       stop();
@@ -601,12 +681,7 @@ export function createStudio(storage: KeyValueStore) {
     setModeValue(next);
   }
 
-  function playShot() {
-    flush();
-    hits.play();
-  }
-
-  // Every edit to the hit is heard once.
+  // Every edit to the hit is heard once, unless Auto-play is off.
   function editShot(change: (present: Doc) => Doc) {
     let changed = false;
     edit((d) => {
@@ -615,8 +690,15 @@ export function createStudio(storage: KeyValueStore) {
       return next;
     });
     flush();
-    if (changed) hits.play();
+    if (changed && autoPlay()) hits.play();
   }
+
+  createEffect(
+    () => exportKey(),
+    () => {
+      setExported(null);
+    },
+  );
 
   createEffect(
     () => ({ loop: loop(), midi: active().midi }),
@@ -640,6 +722,8 @@ export function createStudio(storage: KeyValueStore) {
         tableOptions: movement.tableOptions(),
         octaveSet: octaveSet(),
         fx: fx(),
+        autoPlay: autoPlay(),
+        played: played(),
       }),
     (json) => {
       const timer = setTimeout(() => {
@@ -656,14 +740,23 @@ export function createStudio(storage: KeyValueStore) {
   createEffect(
     () => notice(),
     (current) => {
-      if (!current) return;
-      const timer = setTimeout(
-        () => setNotice((n) => (n?.id === current.id ? null : n)),
-        NOTICE_MS,
-      );
+      if (!current || current.error) return;
+      let timer: ReturnType<typeof setTimeout>;
+      const expire = () => {
+        // Asked of the page, as a notice that goes away sends no leave or blur.
+        if (document.querySelector('.notice-body:hover, .notice-body:focus-within')) {
+          timer = setTimeout(expire, NOTICE_MS);
+        } else setNotice((n) => (n?.id === current.id ? null : n));
+      };
+      timer = setTimeout(expire, NOTICE_MS);
       return () => clearTimeout(timer);
     },
   );
+
+  function playShot() {
+    flush();
+    hits.play();
+  }
 
   return {
     doc,
@@ -705,7 +798,7 @@ export function createStudio(storage: KeyValueStore) {
       const preset = FACTORY_SHOTS[index];
       if (!preset) return;
       edit((d) => writeShot(d, preset.shot));
-      playShot();
+      if (autoPlay()) playShot();
     },
     kit: hits.kit,
     setOwn(cycles: string) {
@@ -729,6 +822,29 @@ export function createStudio(storage: KeyValueStore) {
     variations,
     volume,
     notice,
+    dismissNotice() {
+      setNotice(null);
+    },
+    exported,
+    autoPlay,
+    setAutoPlay(on: boolean) {
+      setAutoPlayValue(on);
+      if (!on) endAutoNote();
+    },
+    endAutoNote,
+    played,
+    /** Play and Space. */
+    togglePlay() {
+      setPlayed(true);
+      if (currentMode === 'hits') playShot();
+      else if (sounding() === null) play(current().recipe.midi);
+      else stop();
+    },
+    /** A key of the keyboard, on the page or the computer. */
+    strike(midi: number) {
+      setPlayed(true);
+      play(midi);
+    },
     sounding,
     supported: player.supported,
     phase: () => player.phase(),
@@ -770,6 +886,7 @@ export function createStudio(storage: KeyValueStore) {
       followMotion(next === 'single' ? 0 : undefined);
     },
     startNew() {
+      endAutoNote();
       chooseSide('start');
       variations.audition(null);
       edit((d) => ({
@@ -858,6 +975,7 @@ export function createStudio(storage: KeyValueStore) {
         presetName: null,
         table: d.table.end === null ? d.table : { ...d.table, end: null },
       }));
+      startAutoNote();
     },
     setSource(source: SourceKind) {
       change((r) => (r.source === source ? r : tweak(r, { source })));
@@ -927,7 +1045,7 @@ export function createStudio(storage: KeyValueStore) {
       });
       if (currentMode !== 'hits') return;
       flush();
-      if (changed) hits.play();
+      if (changed && autoPlay()) hits.play();
     },
     setMidi(value: number) {
       const midi = Math.min(MIDI_MAX, Math.max(MIDI_MIN, Math.round(value)));
@@ -941,11 +1059,14 @@ export function createStudio(storage: KeyValueStore) {
       edit((d) =>
         onActive(d, (r) => randomise(r, { amount, style: d.style, seed, locks: new Set(d.locks) })),
       );
+      startAutoNote();
     },
     undo() {
+      endAutoNote();
       travel(history.undo);
     },
     redo() {
+      endAutoNote();
       travel(history.redo);
     },
     savePreset(name: string, tags: readonly string[]) {
@@ -989,7 +1110,7 @@ export function createStudio(storage: KeyValueStore) {
           shot,
           presetName: name,
         }));
-        playShot();
+        if (autoPlay()) playShot();
         return;
       }
       if (currentMode === 'hits') changeMode('instant');
@@ -1003,15 +1124,17 @@ export function createStudio(storage: KeyValueStore) {
         stack: savedStack,
         shot: d.shot,
       }));
+      startAutoNote();
     },
     /** Opens the sound in the address, if there is one, as one step and without playing it. */
     openLink() {
       const { hash, pathname, search } = window.location;
       if (!hash.startsWith('#s=')) return;
       window.history.replaceState(window.history.state, '', pathname + search);
+      endAutoNote();
       const link = decodeShare(hash.slice(3));
       if (!link) {
-        showNotice(BAD_LINK);
+        showNotice(BAD_LINK, { error: true });
         return;
       }
       variations.audition(null);
@@ -1053,12 +1176,12 @@ export function createStudio(storage: KeyValueStore) {
         window.location.href,
       );
       if (url === null) {
-        showNotice(TOO_BIG_FOR_LINK);
+        showNotice(TOO_BIG_FOR_LINK, { error: true });
         return;
       }
       const failed = () => {
         window.history.replaceState(window.history.state, '', url);
-        showNotice(COPY_FAILED);
+        showNotice(COPY_FAILED, { error: true });
       };
       if (!navigator.clipboard?.writeText) {
         failed();
@@ -1080,6 +1203,7 @@ export function createStudio(storage: KeyValueStore) {
         table: preset.table,
         stack: preset.stack,
       }));
+      startAutoNote();
     },
     toggleFavourite(id: string) {
       storePresets(presets().map((p) => (p.id === id ? { ...p, favourite: !p.favourite } : p)));
@@ -1104,7 +1228,7 @@ export function createStudio(storage: KeyValueStore) {
     importPresets(text: string): number {
       const incoming = parsePresets(text);
       const count = incoming.length;
-      if (count === 0) showNotice('No presets found in that file.');
+      if (count === 0) showNotice('No presets found in that file.', { error: true });
       else if (storePresets(mergePresets(presets(), incoming))) {
         showNotice(`Imported ${count} ${count === 1 ? 'preset' : 'presets'}.`);
       }
@@ -1134,10 +1258,10 @@ export function createStudio(storage: KeyValueStore) {
         return;
       }
       if (octaves()) {
-        exporter.run({ kind: 'octaves', sound: sound() });
+        startExport({ kind: 'octaves', sound: sound() });
         return;
       }
-      exporter.run({
+      startExport({
         kind: 'sound',
         sound: sound(),
         target: exportChoice(),

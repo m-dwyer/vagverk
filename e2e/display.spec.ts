@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { choose, chooseKind, expect, readout, reload, setSlider, test } from './support.ts';
+import {
+  autoPlayOff,
+  choose,
+  chooseKind,
+  expect,
+  readout,
+  reload,
+  setSlider,
+  test,
+} from './support.ts';
 
 /** Where the playhead dot is, as a percentage of the display's width, or null when not found. */
 async function playhead(page: Page): Promise<number | null> {
@@ -104,6 +113,7 @@ async function difference(page: Page, a: string, b: string): Promise<number> {
 /** Loads Hoover, waits for its loop and shows the table. */
 async function hooverTable(page: Page) {
   const display = page.locator('.display-canvas');
+  await autoPlayOff(page);
   await page.getByRole('button', { name: 'Presets', exact: true }).click();
   await page.getByRole('button', { name: /^Hoover/ }).click();
   await expect(readout(page)).toContainText('s loop');

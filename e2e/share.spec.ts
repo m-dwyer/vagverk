@@ -54,7 +54,7 @@ test('a refused copy leaves the link in the address bar', async ({ app }) => {
     });
   });
   await app.getByRole('button', { name: 'Copy link' }).click();
-  await expect(app.locator('main .notice')).toHaveText(
+  await expect(app.locator('main .notice [role="alert"]')).toHaveText(
     "Couldn't copy. The link is in the address bar.",
   );
   expect(new URL(app.url()).hash).toMatch(/^#s=1\./);
@@ -63,7 +63,9 @@ test('a refused copy leaves the link in the address bar', async ({ app }) => {
 test('a bad link changes nothing', async ({ app }) => {
   const before = await readName(app);
   await app.goto('/#s=1.nonsense');
-  await expect(app.locator('main .notice')).toHaveText("That link doesn't hold a sound.");
+  await expect(app.locator('main .notice [role="alert"]')).toHaveText(
+    "That link doesn't hold a sound.",
+  );
   await expect(fileName(app)).toHaveText(before);
 });
 

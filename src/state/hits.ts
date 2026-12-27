@@ -88,6 +88,7 @@ export function createHits(deps: HitDeps) {
   const [items, setItems] = createSignal<KitItem[]>([]);
   const [busy, setBusy] = createSignal(false);
   const [playingId, setPlayingId] = createSignal<number | null>(null);
+  const [made, setMade] = createSignal(0);
   let nextId = 1;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let playTimer: ReturnType<typeof setTimeout> | undefined;
@@ -115,6 +116,7 @@ export function createHits(deps: HitDeps) {
 
   function make(which: 'kit' | 'more') {
     cancel();
+    setMade((count) => count + 1);
     const base = deps.shot();
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
     const kept = items().filter((item) => item.picked);
@@ -200,6 +202,7 @@ export function createHits(deps: HitDeps) {
     kit: {
       items,
       busy,
+      made,
       playingId,
       make(which: 'kit' | 'more') {
         make(which);

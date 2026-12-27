@@ -45,6 +45,8 @@ function wavePath(tone: Tone): string {
 export function createVariations(deps: VariationDeps) {
   const [items, setItems] = createSignal<VariationItem[]>([]);
   const [busy, setBusy] = createSignal(false);
+  // Counts the requests, so that the page can bring each new batch into view.
+  const [made, setMade] = createSignal(0);
   const [auditionId, setAuditionId] = createSignal<number | null>(null);
   const auditioned = createMemo(
     () => items().find((item) => item.id === auditionId())?.recipe ?? null,
@@ -68,6 +70,7 @@ export function createVariations(deps: VariationDeps) {
 
   function make() {
     cancel();
+    setMade((count) => count + 1);
     const { recipe, style, amount, locks } = deps.start();
     const kept = items().filter((item) => item.picked);
     if (!kept.some((item) => item.id === auditionId())) hold(null);
@@ -130,6 +133,7 @@ export function createVariations(deps: VariationDeps) {
   return {
     items,
     busy,
+    made,
     auditionId,
     auditioned,
     pending: () => pending,

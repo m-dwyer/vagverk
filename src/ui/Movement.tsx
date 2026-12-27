@@ -19,7 +19,9 @@ export function Movement() {
 
   return (
     <section class="section">
-      <h2 class="section-title">Movement</h2>
+      <h2 class="section-title" id="section-movement" tabindex="-1">
+        Movement
+      </h2>
       <div class="movement-fields">
         <Select
           id="table-waves"

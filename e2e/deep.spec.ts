@@ -7,6 +7,7 @@ import {
   fileName,
   readName,
   reload,
+  scrollSettled,
   test,
   undo,
   waitForSave,
@@ -15,6 +16,8 @@ import {
 async function openDeep(page: Page) {
   await page.keyboard.press('m');
   await expect(page.getByRole('heading', { name: 'Layers' })).toBeVisible();
+  // Switching scrolls, which must not move things under the pointer mid-test.
+  await scrollSettled(page);
 }
 
 const pins = (page: Page) => page.locator('.harmonic-pinned');

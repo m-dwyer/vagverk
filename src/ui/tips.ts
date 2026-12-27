@@ -130,6 +130,7 @@ export const TIPS = {
   // Play
   play: 'Start or stop the sound (Space).',
   volume: 'How loud you hear the sound. The exported file does not change.',
+  'auto-play': 'Plays a short note when you choose a style, a preset or Randomise.',
 
   // Movement
   waves: 'How many waves the wavetable has. More waves make smoother movement.',

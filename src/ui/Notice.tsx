@@ -9,10 +9,17 @@ export function Notice() {
       <Show when={studio.notice()}>
         {(notice) => (
           <div class="notice-body">
-            <span>{notice().text}</span>
+            <Show when={notice().error} fallback={<span>{notice().text}</span>}>
+              <span role="alert">{notice().text}</span>
+            </Show>
             <Show when={studio.canRestore()}>
               <button type="button" class="button" onClick={() => studio.restoreDeleted()}>
                 Undo
+              </button>
+            </Show>
+            <Show when={notice().error}>
+              <button type="button" class="button" onClick={() => studio.dismissNotice()}>
+                Dismiss
               </button>
             </Show>
           </div>

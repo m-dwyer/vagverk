@@ -1,7 +1,8 @@
-import { For, Show, useContext } from 'solid-js';
+import { createEffect, createSignal, For, Show, useContext } from 'solid-js';
 import { shapeWord } from '../export/naming.ts';
 import { StudioContext } from '../state/studio.ts';
 import { SOURCE_LABELS } from './labels.ts';
+import { revealHeading } from './scroll.ts';
 
 const EXPORT_AS = { single: 'a pack', wavetable: 'wavetables', loop: 'loops' } as const;
 
@@ -10,10 +11,39 @@ export function Variations() {
   const items = () => studio.variations.items();
   const kept = () => items().filter((item) => item.picked).length;
 
+  let section: HTMLElement | undefined;
+  let list: HTMLUListElement | undefined;
+  // Held while the next batch is made, so that the page does not shrink and move.
+  const [height, setHeight] = createSignal(0);
+  // The batches already there when this mounts are not new.
+  let shown: number | undefined;
+  createEffect(
+    () => ({ made: studio.variations.made(), busy: studio.variations.busy() }),
+    ({ made, busy }) => {
+      if (shown === undefined) shown = made;
+      if (busy) return;
+      // The whole batch, so that the page is long enough to scroll to it.
+      const fresh = made !== shown;
+      shown = made;
+      const frame = requestAnimationFrame(() => {
+        setHeight(list?.offsetHeight ?? 0);
+        if (fresh && section?.isConnected) revealHeading(section);
+      });
+      return () => cancelAnimationFrame(frame);
+    },
+  );
+
   return (
     <Show when={items().length > 0 || studio.variations.busy()}>
-      <section class="section variations">
-        <h2 class="section-title">Variations</h2>
+      <section
+        class="section variations"
+        ref={(el) => {
+          section = el;
+        }}
+      >
+        <h2 class="section-title" tabindex="-1">
+          Variations
+        </h2>
         <div class="variation-actions">
           <button
             type="button"
@@ -51,7 +81,13 @@ export function Variations() {
           Click a wave to hear it. Keep the ones you like, then export them as{' '}
           {EXPORT_AS[studio.kind()]}.
         </p>
-        <ul class="tiles">
+        <ul
+          class="tiles"
+          style={{ 'min-height': studio.variations.busy() ? `${height()}px` : '0px' }}
+          ref={(el) => {
+            list = el;
+          }}
+        >
           <For each={items()} keyed={false}>
             {(item, i) => (
               <li class="tile">

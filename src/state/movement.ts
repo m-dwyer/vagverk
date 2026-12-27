@@ -67,11 +67,17 @@ export function createMovement(deps: MovementDeps) {
   // Kept beside the signal, so that late positions from the player are dropped at once.
   let currentScan = deps.scan;
   let wanted = false;
+  let pending = false;
+  let ready: (() => void) | null = null;
 
   const renderer = createTableRenderer((next, request) => {
     if (!wanted) return;
     setData(next);
     player.setTable(next, midiToHz(request.recipe.midi));
+    pending = false;
+    const call = ready;
+    ready = null;
+    call?.();
   });
 
   player.setScan(SCAN_RATES[currentScan]);
@@ -94,10 +100,12 @@ export function createMovement(deps: MovementDeps) {
     () => request(),
     (next) => {
       wanted = next !== null;
+      pending = wanted;
       if (next) {
         renderer.request(next);
         return;
       }
+      ready = null;
       renderer.cancel();
       setData(null);
       player.setTable(null, 0);
@@ -131,6 +139,11 @@ export function createMovement(deps: MovementDeps) {
   }
 
   return {
+    /** Calls back when the player holds the latest table; null forgets a waiting call. */
+    whenReady(call: (() => void) | null) {
+      ready = pending ? call : null;
+      if (!pending) call?.();
+    },
     tableData,
     frame,
     terrain,

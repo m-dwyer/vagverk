@@ -1,4 +1,4 @@
-import { For, Show, useContext } from 'solid-js';
+import { createEffect, For, Show, useContext } from 'solid-js';
 import type { WaveSize } from '../export/table.ts';
 import { WAVE_SIZES } from '../export/table.ts';
 import type { ExportFormat } from '../export/targets.ts';
@@ -6,6 +6,7 @@ import { TARGETS } from '../export/targets.ts';
 import type { ExportChoice } from '../state/studio.ts';
 import { StudioContext } from '../state/studio.ts';
 import { Select } from './Pitch.tsx';
+import { revealAbove } from './scroll.ts';
 import type { TipId } from './tips.ts';
 
 const CHOICES: readonly { id: ExportChoice; label: string; tip: TipId }[] = [
@@ -61,8 +62,20 @@ export function ExportPanel() {
   const update = (change: Partial<ExportFormat>) =>
     studio.setCustomFormat({ ...studio.customFormat(), ...change });
 
+  let confirmation: HTMLDivElement | undefined;
+  createEffect(
+    () => studio.exported(),
+    (name) => {
+      if (!name) return;
+      const frame = requestAnimationFrame(() => {
+        if (confirmation) revealAbove(confirmation);
+      });
+      return () => cancelAnimationFrame(frame);
+    },
+  );
+
   return (
-    <div class="panel">
+    <section class="panel" id="export-panel" aria-label="Export" tabindex="-1">
       <fieldset class="group">
         <legend class="legend">Export for</legend>
         <div class="segmented">
@@ -165,6 +178,32 @@ export function ExportPanel() {
         {studio.exportLabel()}
       </button>
 
+      <div
+        class="exported"
+        role="status"
+        ref={(el) => {
+          confirmation = el;
+        }}
+      >
+        <Show when={studio.exported()}>
+          {(name) => (
+            <>
+              <p class="exported-name">Downloaded {name()}.</p>
+              <For each={targets()}>
+                {(target) => (
+                  <div class="setup">
+                    <h2 class="setup-title">Load it on your {TARGETS[target].label}</h2>
+                    <ol class="steps">
+                      <For each={studio.setupFor(target)}>{(step) => <li>{step}</li>}</For>
+                    </ol>
+                  </div>
+                )}
+              </For>
+            </>
+          )}
+        </Show>
+      </div>
+
       <Show when={studio.exportChoice() === 'tonverk' && !hits()}>
         <label class="check" for="octave-set" data-tip="octave-set">
           <input
@@ -207,18 +246,18 @@ export function ExportPanel() {
         </p>
       </Show>
 
-      <For each={targets()}>
-        {(target) => (
-          <div class="setup">
-            <Show when={studio.exportChoice() === 'both'}>
-              <h2 class="setup-title">{TARGETS[target].label}</h2>
-            </Show>
-            <ol class="steps">
-              <For each={studio.setupFor(target)}>{(step) => <li>{step}</li>}</For>
-            </ol>
-          </div>
-        )}
-      </For>
-    </div>
+      <Show when={!studio.exported()}>
+        <For each={targets()}>
+          {(target) => (
+            <details class="setup">
+              <summary>How to load it on your {TARGETS[target].label}</summary>
+              <ol class="steps">
+                <For each={studio.setupFor(target)}>{(step) => <li>{step}</li>}</For>
+              </ol>
+            </details>
+          )}
+        </For>
+      </Show>
+    </section>
   );
 }

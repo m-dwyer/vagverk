@@ -16,7 +16,8 @@
   --cell-bg: transparent;
   --on-bg: var(--raise);
   --on-text: var(--text);
-  --on-shadow: 0 1px 2px rgb(0 0 0 / var(--shade)), inset 0 0 0 1px var(--line);
+  --on-shadow:
+    0 1px 2px rgb(0 0 0 / var(--shade)), inset 0 -2px 0 var(--accent), inset 0 0 0 1px var(--line);
   --primary-bg: color-mix(in srgb, var(--accent) 18%, var(--bg));
   --primary-text: var(--text);
   --primary-edge: color-mix(in srgb, var(--accent) 45%, var(--bg));
@@ -92,6 +93,15 @@
   --title-weight: 600;
   --line: color-mix(in srgb, var(--edge) 45%, transparent);
   --panel-edge: 1px solid var(--edge);
+}
+
+/* On Mist the plain accent is under 3:1 against these strips. */
+[data-style="faceplate"][data-colour="mist"] {
+  --on-shadow: inset 0 -3px 0 color-mix(in srgb, var(--accent) 90%, var(--text));
+}
+
+[data-style="mono"][data-colour="mist"] {
+  --on-bg: color-mix(in srgb, var(--accent) 90%, var(--text));
 }
 
 @media (pointer: coarse) {

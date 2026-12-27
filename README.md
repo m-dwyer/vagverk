@@ -35,10 +35,14 @@ A preset or a link picks the right choice for you. On a touch screen, tap **?** 
 
 **Copy link** copies a link that opens the sound in the app. The sound is in the link itself and nothing is uploaded.
 
+With **Auto-play** on, choosing a style, a preset or Randomise plays a short note. Turn it off beside the volume.
+
+After an export the app shows the file name and how to load it on your device.
+
 There are three pages:
 
 - **Instant**: the quick controls above.
-- **Deep**: the same sound with every setting, up to three extra layers, 32 harmonics you can draw, and locks that Randomise respects.
+- **Deep**: the same sound with every setting, up to three extra layers, 32 harmonics you can draw, and locks that Randomise respects. The links under the display jump to each section.
 - **Hits**: kicks, toms, snares, claps, hats, zaps, percussion and noise, made from a sine or from your own sound. **Make a kit** creates one of each.
 
 ### Base waves
@@ -159,7 +163,7 @@ The agent can measure the sounds but cannot hear them, so listen before you use 
 | ⌘Z, ⇧⌘Z                   | Undo, redo                        |
 | ⌘S                        | Save preset                       |
 
-Use Ctrl instead of ⌘ on Windows and Linux.
+Use Ctrl instead of ⌘ on Windows and Linux. After a click or tap, Space plays or stops. After Tab or an arrow key, Space presses the focused control.
 
 Double-click one of the main sliders, or a setting in Deep, to reset it. The **Look** menu has six colours and three styles.
 

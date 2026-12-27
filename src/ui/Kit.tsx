@@ -1,6 +1,7 @@
-import { For, Show, useContext } from 'solid-js';
+import { createEffect, createSignal, For, Show, useContext } from 'solid-js';
 import { StudioContext } from '../state/studio.ts';
 import { KIND_LABELS } from './HitDisplay.tsx';
+import { revealHeading } from './scroll.ts';
 
 // The word after the kind in the file name, as in `C2-m24_kick-hard_hit_7F3A`.
 function hitWord(stem: string): string {
@@ -12,10 +13,39 @@ export function Kit() {
   const items = () => studio.kit.items();
   const kept = () => items().filter((item) => item.picked).length;
 
+  let section: HTMLElement | undefined;
+  let list: HTMLUListElement | undefined;
+  // Held while the next kit is made, so that the page does not shrink and move.
+  const [height, setHeight] = createSignal(0);
+  // The kits already there when this mounts are not new.
+  let shown: number | undefined;
+  createEffect(
+    () => ({ made: studio.kit.made(), busy: studio.kit.busy() }),
+    ({ made, busy }) => {
+      if (shown === undefined) shown = made;
+      if (busy) return;
+      // The whole kit, so that the page is long enough to scroll to it.
+      const fresh = made !== shown;
+      shown = made;
+      const frame = requestAnimationFrame(() => {
+        setHeight(list?.offsetHeight ?? 0);
+        if (fresh && section?.isConnected) revealHeading(section);
+      });
+      return () => cancelAnimationFrame(frame);
+    },
+  );
+
   return (
     <Show when={items().length > 0 || studio.kit.busy()}>
-      <section class="section kit">
-        <h2 class="section-title">Kit</h2>
+      <section
+        class="section kit"
+        ref={(el) => {
+          section = el;
+        }}
+      >
+        <h2 class="section-title" tabindex="-1">
+          Kit
+        </h2>
         <div class="variation-actions">
           <button
             type="button"
@@ -42,7 +72,13 @@ export function Kit() {
         <p class="help">
           Click a hit to hear it. Keep the ones you like, then export them as a pack.
         </p>
-        <ul class="tiles">
+        <ul
+          class="tiles"
+          style={{ 'min-height': studio.kit.busy() ? `${height()}px` : '0px' }}
+          ref={(el) => {
+            list = el;
+          }}
+        >
           <For each={items()} keyed={false}>
             {(item, i) => (
               <li class="tile">

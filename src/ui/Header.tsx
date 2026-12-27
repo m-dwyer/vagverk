@@ -40,7 +40,9 @@ export function Header(props: {
 
   return (
     <header class="header">
-      <h1 class="title">Vågverk</h1>
+      <h1 class="title" tabindex="-1">
+        Vågverk
+      </h1>
       <fieldset class="group mode-switch">
         <legend class="visually-hidden">Mode</legend>
         <div class="segmented">

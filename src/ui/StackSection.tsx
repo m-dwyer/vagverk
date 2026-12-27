@@ -94,7 +94,9 @@ export function StackSection() {
 
   return (
     <section class="section">
-      <h2 class="section-title">Stack</h2>
+      <h2 class="section-title" id="section-stack" tabindex="-1">
+        Stack
+      </h2>
       <div class="base-sliders">
         <ChordSelect id="deep-chord" />
         <LengthSelect id="deep-seconds" />

@@ -26,7 +26,9 @@ const LOFI: readonly ParamId[] = ['bits', 'rate'];
 function Params(props: { title: string; ids: readonly ParamId[]; class: string }) {
   return (
     <section class="section">
-      <h2 class="section-title">{props.title}</h2>
+      <h2 class="section-title" id={`section-${props.title.toLowerCase()}`} tabindex="-1">
+        {props.title}
+      </h2>
       <div class={props.class}>
         <For each={props.ids}>{(id) => <ParamSlider id={id} />}</For>
       </div>
@@ -48,7 +50,9 @@ export function Deep() {
         </Show>
         <section class="section">
           <div class="section-head">
-            <h2 class="section-title">Layers</h2>
+            <h2 class="section-title" id="section-layers" tabindex="-1">
+              Layers
+            </h2>
             <LockButton
               label="Lock layers"
               locked={studio.isLocked('layers')}
@@ -64,7 +68,9 @@ export function Deep() {
         </div>
         <section class="section">
           <div class="section-head">
-            <h2 class="section-title">Harmonics</h2>
+            <h2 class="section-title" id="section-harmonics" tabindex="-1">
+              Harmonics
+            </h2>
             <LockButton
               label="Lock harmonics"
               locked={studio.isLocked('pins')}
