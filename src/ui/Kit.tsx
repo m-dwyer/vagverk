@@ -20,6 +20,7 @@ export function Kit() {
           <button
             type="button"
             class="button"
+            data-tip="export-all"
             disabled={items().length === 0}
             onClick={() => studio.kit.exportPicked()}
           >
@@ -28,6 +29,7 @@ export function Kit() {
           <button
             type="button"
             class="button"
+            data-tip="export-chain"
             disabled={items().length === 0}
             onClick={() => studio.kit.exportChain()}
           >
@@ -64,7 +66,7 @@ export function Kit() {
                   </span>
                 </button>
                 <div class="tile-actions">
-                  <label class="check" for={`kit-${i}-keep`}>
+                  <label class="check" for={`kit-${i}-keep`} data-tip="keep">
                     <input
                       type="checkbox"
                       id={`kit-${i}-keep`}
@@ -78,6 +80,7 @@ export function Kit() {
                   <button
                     type="button"
                     class="button tile-use"
+                    data-tip="use"
                     aria-label={`Use hit ${i + 1}`}
                     onClick={() => studio.kit.use(item().id)}
                   >

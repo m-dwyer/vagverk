@@ -11,7 +11,7 @@ export function Styles() {
       <div class="style-row">
         <For each={STYLE_IDS}>
           {(id) => (
-            <label class="option" for={`style-${id}`} title={STYLES[id].blurb}>
+            <label class="option" for={`style-${id}`} data-tip={`style-${id}`}>
               <input
                 class="visually-hidden"
                 type="radio"

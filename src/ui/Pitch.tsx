@@ -2,10 +2,12 @@ import { createEffect, For, useContext } from 'solid-js';
 import { NOTE_NAMES } from '../model/pitch.ts';
 import { MIDI_MAX } from '../model/recipe.ts';
 import { StudioContext } from '../state/studio.ts';
+import type { TipId } from './tips.ts';
 
 export function Select(props: {
   id: string;
   label: string;
+  tip?: TipId;
   value: string;
   options: readonly { value: string; label: string; disabled?: boolean }[];
   onChange: (value: string) => void;
@@ -22,7 +24,7 @@ export function Select(props: {
   );
 
   return (
-    <div class="field">
+    <div class="field" data-tip={props.tip}>
       <label for={props.id}>{props.label}</label>
       <select
         class="select"
@@ -78,6 +80,7 @@ export function Pitch() {
         <Select
           id="pitch-key"
           label="Key"
+          tip="key"
           value={String(key())}
           options={keys()}
           describedby="pitch-help"
@@ -86,6 +89,7 @@ export function Pitch() {
         <Select
           id="pitch-octave"
           label="Octave"
+          tip="octave"
           value={String(octave())}
           options={hits() ? HIT_OCTAVES : OCTAVES}
           describedby="pitch-help"

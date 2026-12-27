@@ -41,7 +41,7 @@ export function Transport() {
       <button
         type="button"
         class={['button', 'play', { 'play-on': playing() }]}
-        title={hits() ? 'Play (Space)' : 'Play or stop (Space)'}
+        data-tip={hits() ? 'play-hit' : 'play'}
         disabled={!studio.supported}
         onClick={() => {
           if (hits()) studio.playShot();
@@ -93,7 +93,7 @@ export function Transport() {
           )}
         </For>
       </div>
-      <div class="volume">
+      <div class="volume" data-tip="volume">
         <label for="volume">Volume</label>
         <Range
           id="volume"

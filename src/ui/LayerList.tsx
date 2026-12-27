@@ -6,6 +6,7 @@ import { formatParam, SOURCE_LABELS, usesRatio } from './labels.ts';
 import { ParamSlider } from './ParamSlider.tsx';
 import { Select } from './Pitch.tsx';
 import { Range } from './Range.tsx';
+import type { TipId } from './tips.ts';
 
 const MODE_LABELS: Record<LayerMode, string> = {
   mix: 'Mix',
@@ -24,8 +25,18 @@ const SLIDERS: readonly {
   max: number;
   step: number;
   readout: (value: number) => string;
+  /** Left out for Colour, whose tip depends on the wave. */
+  tip?: TipId;
 }[] = [
-  { key: 'level', label: 'Level', min: 0, max: 1, step: 0.01, readout: percent },
+  {
+    key: 'level',
+    label: 'Level',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    readout: percent,
+    tip: 'layer-level',
+  },
   { key: 'colour', label: 'Colour', min: 0, max: 1, step: 0.01, readout: percent },
   {
     key: 'ratio',
@@ -34,9 +45,26 @@ const SLIDERS: readonly {
     max: 16,
     step: 1,
     readout: (value) => formatParam('ratio', value, 0),
+    tip: 'ratio',
   },
-  { key: 'multiple', label: 'Harmonic', min: 1, max: 8, step: 1, readout: String },
-  { key: 'phase', label: 'Phase', min: 0, max: 1, step: 0.01, readout: percent },
+  {
+    key: 'multiple',
+    label: 'Harmonic',
+    min: 1,
+    max: 8,
+    step: 1,
+    readout: String,
+    tip: 'layer-harmonic',
+  },
+  {
+    key: 'phase',
+    label: 'Phase',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    readout: percent,
+    tip: 'layer-phase',
+  },
 ];
 
 function percent(value: number): string {
@@ -76,7 +104,7 @@ export function LayerList() {
           <fieldset class="layer">
             <legend class="visually-hidden">{`Layer ${i + 1}`}</legend>
             <div class="layer-head">
-              <label class="check" for={`layer-${i}-on`}>
+              <label class="check" for={`layer-${i}-on`} data-tip="layer-on">
                 <input
                   type="checkbox"
                   id={`layer-${i}-on`}
@@ -89,6 +117,7 @@ export function LayerList() {
               <Select
                 id={`layer-${i}-source`}
                 label="Wave"
+                tip="layer-wave"
                 value={layer().source}
                 options={sourceOptions(layer().source)}
                 onChange={(v) => studio.setLayer(i, { source: v as SourceKind })}
@@ -96,6 +125,7 @@ export function LayerList() {
               <Select
                 id={`layer-${i}-mode`}
                 label="Mode"
+                tip="layer-mode"
                 value={layer().mode}
                 options={MODE_OPTIONS}
                 onChange={(v) => studio.setLayer(i, { mode: v as LayerMode })}
@@ -103,6 +133,7 @@ export function LayerList() {
               <button
                 type="button"
                 class="button layer-remove"
+                data-tip="layer-remove"
                 aria-label={`Remove layer ${i + 1}`}
                 onClick={() => studio.removeLayer(i)}
               >
@@ -113,7 +144,7 @@ export function LayerList() {
               <For each={SLIDERS}>
                 {(slider) => (
                   <Show when={slider.key !== 'ratio' || usesRatio(layer().source)}>
-                    <div class="param">
+                    <div class="param" data-tip={slider.tip ?? `colour-${layer().source}`}>
                       <label for={`layer-${i}-${slider.key}`}>
                         {slider.key === 'colour' &&
                         layer().source === 'own' &&
@@ -143,7 +174,13 @@ export function LayerList() {
       </For>
 
       <div class="layer-add">
-        <button type="button" class="button" disabled={full()} onClick={() => studio.addLayer()}>
+        <button
+          type="button"
+          class="button"
+          data-tip="layer-add"
+          disabled={full()}
+          onClick={() => studio.addLayer()}
+        >
           Add layer
         </button>
         <Show when={full()}>

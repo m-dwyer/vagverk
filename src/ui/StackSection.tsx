@@ -17,6 +17,7 @@ export function ChordSelect(props: { id: string }) {
     <Select
       id={props.id}
       label="Chord"
+      tip="chord"
       value={studio.current().stack.chord}
       options={CHORD_OPTIONS}
       onChange={(v) => studio.setStack({ chord: v as ChordId })}
@@ -31,6 +32,7 @@ export function LengthSelect(props: { id: string }) {
     <Select
       id={props.id}
       label="Length"
+      tip="length"
       value={String(studio.current().stack.seconds)}
       options={SECONDS_OPTIONS}
       onChange={(v) => studio.setStack({ seconds: Number(v) as Stack['seconds'] })}
@@ -45,6 +47,7 @@ export function SweepsSelect(props: { id: string }) {
     <Select
       id={props.id}
       label="Sweeps"
+      tip="sweeps"
       value={String(studio.current().stack.sweeps)}
       options={SWEEPS_OPTIONS}
       onChange={(v) => studio.setStack({ sweeps: Number(v) as Stack['sweeps'] })}
@@ -69,7 +72,7 @@ function StackSlider(props: {
   const studio = useContext(StudioContext);
 
   return (
-    <div class="param">
+    <div class="param" data-tip={props.field}>
       <label for={`stack-${props.field}`}>{props.label}</label>
       <span class="param-value">{props.readout}</span>
       <Range

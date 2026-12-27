@@ -5,11 +5,12 @@ import { hashSound } from '../model/table.ts';
 import type { Mode } from '../state/studio.ts';
 import { StudioContext } from '../state/studio.ts';
 import { LookPicker } from './LookPicker.tsx';
+import type { TipId } from './tips.ts';
 
-const MODES: readonly { id: Mode; label: string }[] = [
-  { id: 'instant', label: 'Instant' },
-  { id: 'deep', label: 'Deep' },
-  { id: 'hits', label: 'Hits' },
+const MODES: readonly { id: Mode; label: string; tip: TipId }[] = [
+  { id: 'instant', label: 'Instant', tip: 'mode-instant' },
+  { id: 'deep', label: 'Deep', tip: 'mode-deep' },
+  { id: 'hits', label: 'Hits', tip: 'mode-hits' },
 ];
 
 export function Header(props: { onPresets: () => void; onSave: () => void }) {
@@ -40,7 +41,7 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
         <div class="segmented">
           <For each={MODES}>
             {(mode) => (
-              <label class="option" for={`mode-${mode.id}`} title="Switch mode (M)">
+              <label class="option" for={`mode-${mode.id}`} data-tip={mode.tip}>
                 <input
                   class="visually-hidden"
                   type="radio"
@@ -69,7 +70,7 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
           type="button"
           class="button icon-button"
           aria-label="Undo"
-          title="Undo (⌘Z)"
+          data-tip="undo"
           disabled={!studio.canUndo()}
           onClick={() => studio.undo()}
         >
@@ -89,7 +90,7 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
           type="button"
           class="button icon-button"
           aria-label="Redo"
-          title="Redo (⇧⌘Z)"
+          data-tip="redo"
           disabled={!studio.canRedo()}
           onClick={() => studio.redo()}
         >
@@ -105,15 +106,10 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
             <path d="m10 3 3 3-3 3M13 6H6.5a3.5 3.5 0 0 0 0 7H9" />
           </svg>
         </button>
-        <button type="button" class="button" onClick={() => props.onPresets()}>
+        <button type="button" class="button" data-tip="presets" onClick={() => props.onPresets()}>
           Presets
         </button>
-        <button
-          type="button"
-          class="button"
-          title="Save preset (⌘S)"
-          onClick={() => props.onSave()}
-        >
+        <button type="button" class="button" data-tip="save-preset" onClick={() => props.onSave()}>
           Save preset
         </button>
         <LookPicker />

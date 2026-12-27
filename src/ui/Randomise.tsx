@@ -17,7 +17,7 @@ export function Randomise() {
       <button
         type="button"
         class="button primary large"
-        title="Randomise (R)"
+        data-tip="randomise"
         onClick={() => studio.randomiseNow()}
       >
         Randomise
@@ -25,7 +25,7 @@ export function Randomise() {
       <button
         type="button"
         class="button large"
-        title="Make 12 variations (V)"
+        data-tip="variations"
         onClick={() => studio.variations.make()}
       >
         Make 12 variations
@@ -35,7 +35,7 @@ export function Randomise() {
         <div class="segmented">
           <For each={AMOUNTS}>
             {(amount) => (
-              <label class="option" for={`amount-${amount.id}`}>
+              <label class="option" for={`amount-${amount.id}`} data-tip={amount.id}>
                 <input
                   class="visually-hidden"
                   type="radio"
@@ -51,7 +51,7 @@ export function Randomise() {
           </For>
         </div>
       </fieldset>
-      <label class="check" for="lock-source">
+      <label class="check" for="lock-source" data-tip="keep-wave">
         <input
           type="checkbox"
           id="lock-source"
@@ -66,7 +66,12 @@ export function Randomise() {
           <span>
             {otherLocks()} {otherLocks() === 1 ? 'setting' : 'settings'} locked
           </span>
-          <button type="button" class="button" onClick={() => studio.clearLocks()}>
+          <button
+            type="button"
+            class="button"
+            data-tip="clear-locks"
+            onClick={() => studio.clearLocks()}
+          >
             Clear locks
           </button>
         </div>

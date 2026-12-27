@@ -63,7 +63,7 @@ export function Sources() {
         <div class="source-grid">
           <For each={STANDARD_SOURCES}>
             {(kind) => (
-              <label class="option source" for={`source-${kind}`}>
+              <label class="option source" for={`source-${kind}`} data-tip={`source-${kind}`}>
                 <input
                   class="visually-hidden"
                   type="radio"
@@ -80,7 +80,7 @@ export function Sources() {
               </label>
             )}
           </For>
-          <label class="option source own-source" for="source-own">
+          <label class="option source own-source" for="source-own" data-tip="source-own">
             <input
               class="visually-hidden"
               type="radio"

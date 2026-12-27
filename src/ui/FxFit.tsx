@@ -6,7 +6,7 @@ export function FxFit() {
   const studio = useContext(StudioContext);
 
   return (
-    <div class="field">
+    <div class="field" data-tip="fit-effect">
       <label for="fx-fit">Shape it for</label>
       <select
         class="select"

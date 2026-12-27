@@ -20,7 +20,7 @@ export function Macros() {
     <div class="macros">
       <For each={MACRO_IDS}>
         {(id) => (
-          <div class="macro">
+          <div class="macro" data-tip={id}>
             <label for={`macro-${id}`}>{TEXT[id].name}</label>
             <Range
               id={`macro-${id}`}
@@ -44,7 +44,7 @@ export function Macros() {
           </div>
         )}
       </For>
-      <div class="macro">
+      <div class="macro" data-tip="motion">
         <label for="macro-motion">Motion</label>
         <Range
           id="macro-motion"
@@ -66,7 +66,7 @@ export function Macros() {
           <span>Moving</span>
         </div>
       </div>
-      <div class="macro">
+      <div class="macro" data-tip="thick">
         <label for="macro-thick">Thick</label>
         <Range
           id="macro-thick"

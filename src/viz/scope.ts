@@ -1,5 +1,6 @@
 import type { Ticker } from 'pixi.js';
 import { Application, Container, Graphics } from 'pixi.js';
+import { sweepPlace } from '../dsp/stack.ts';
 import { createLoop } from './loop.ts';
 import type { TerrainTable } from './terrain.ts';
 import { createTerrain } from './terrain.ts';
@@ -23,6 +24,8 @@ export interface Scope {
   setTable(t: TerrainTable | null): void;
   setPosition(p: number): void;
   setPeaks(peaks: Float32Array | null): void;
+  // sweeps is 0 when the sound is not a moving loop; returns is true for a There and back table.
+  setSweeps(sweeps: number, returns: boolean): void;
   setView(v: 'wave' | 'table' | 'loop'): void;
   setColours(c: ScopeColours): void;
   destroy(): void;
@@ -99,6 +102,12 @@ export async function createScope(
   let drawnSounding = false;
   let drawnLoopPhase = 0;
   let positionMoved = false;
+  let position = 0;
+  let tableCount = 0;
+  let sweeps = 0;
+  let returns = false;
+  // The table row that follows the loop, or -1 while the highlight follows the position.
+  let drawnRow = -1;
   let sinceRender = 0;
   let waveStale = true;
   let dirty = true;
@@ -165,6 +174,16 @@ export async function createScope(
       .fill({ color: colours.playhead });
   }
 
+  // The loop sweeps through waves that only go forward. A There and back table holds those in its
+  // first half, at twice the spacing.
+  function followedRow(): number {
+    if (reducedMotion || sweeps === 0 || tableCount < 2) return -1;
+    const phase = getLoopPhase();
+    if (phase <= 0) return -1;
+    const place = sweepPlace(phase, sweeps);
+    return Math.round(place * (returns ? tableCount / 2 : tableCount - 1));
+  }
+
   app.ticker.add((ticker: Ticker) => {
     const dt = ticker.deltaMS;
     const resized = app.screen.width !== width || app.screen.height !== height;
@@ -189,12 +208,14 @@ export async function createScope(
     const loopPhase = showLoop && !reducedMotion ? getLoopPhase() : 0;
     const sounding = showWave && !reducedMotion && getPhase() > 0;
     if (sounding) dot = (dot + (dt / 1000) * DOT_CYCLES_PER_SECOND) % 2;
+    const row = showTable ? followedRow() : -1;
 
     const urgent = dirty || resized || (showWave && waveStale);
     const playheadMoved =
       sounding ||
       sounding !== drawnSounding ||
       loopPhase !== drawnLoopPhase ||
+      row !== drawnRow ||
       (showTable && positionMoved);
     if (!urgent && (!playheadMoved || sinceRender < PLAYHEAD_FRAME_MS)) return;
     if (width <= 0 || height <= 0) return;
@@ -202,6 +223,7 @@ export async function createScope(
     drawnSounding = sounding;
     drawnLoopPhase = loopPhase;
     positionMoved = false;
+    drawnRow = row;
     sinceRender = 0;
 
     if (resized || gridDirty) drawGrid();
@@ -210,8 +232,10 @@ export async function createScope(
     loop.container.visible = showLoop;
     for (const layer of [grid, still, playhead]) layer.visible = showWave;
     if (!showWave) {
-      if (showTable) terrain.draw(width, height);
-      else loop.draw(width, height, loopPhase);
+      if (showTable) {
+        terrain.setPosition(row < 0 ? position : row / (tableCount - 1));
+        terrain.draw(width, height);
+      } else loop.draw(width, height, loopPhase);
       app.render();
       return;
     }
@@ -269,17 +293,22 @@ export async function createScope(
     setTable(t) {
       if (destroyed) return;
       terrain.setTable(t);
+      tableCount = t?.count ?? 0;
       dirty = true;
     },
     setPosition(p) {
       if (destroyed) return;
-      terrain.setPosition(p);
+      position = p;
       positionMoved = true;
     },
     setPeaks(peaks) {
       if (destroyed) return;
       loop.setPeaks(peaks);
       dirty = true;
+    },
+    setSweeps(n, thereAndBack) {
+      sweeps = n;
+      returns = thereAndBack;
     },
     setView(v) {
       view = v;

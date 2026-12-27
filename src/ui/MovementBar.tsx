@@ -2,26 +2,27 @@ import { For, Show, useContext } from 'solid-js';
 import { StudioContext } from '../state/studio.ts';
 import { Range } from './Range.tsx';
 import { ChordSelect, LengthSelect, SweepsSelect } from './StackSection.tsx';
+import type { TipId } from './tips.ts';
 
 const VIEWS = [
-  { id: 'table', label: 'Table' },
-  { id: 'wave', label: 'Wave' },
-  { id: 'loop', label: 'Loop' },
+  { id: 'table', label: 'Table', tip: 'view-table' },
+  { id: 'wave', label: 'Wave', tip: 'view-wave' },
+  { id: 'loop', label: 'Loop', tip: 'view-loop' },
 ] as const;
 const SIDES = [
-  { id: 'start', label: 'Start' },
-  { id: 'end', label: 'End' },
+  { id: 'start', label: 'Start', tip: 'edit-start' },
+  { id: 'end', label: 'End', tip: 'edit-end' },
 ] as const;
 const SCANS = [
-  { id: 'off', label: 'Off' },
-  { id: 'slow', label: 'Slow' },
-  { id: 'fast', label: 'Fast' },
+  { id: 'off', label: 'Off', tip: 'scan-off' },
+  { id: 'slow', label: 'Slow', tip: 'scan-slow' },
+  { id: 'fast', label: 'Fast', tip: 'scan-fast' },
 ] as const;
 
 function Choice<T extends string>(props: {
   name: string;
   legend: string;
-  options: readonly { id: T; label: string }[];
+  options: readonly { id: T; label: string; tip?: TipId }[];
   value: T;
   onChange: (value: T) => void;
   showLegend?: boolean;
@@ -39,7 +40,7 @@ function Choice<T extends string>(props: {
         <div class="segmented">
           <For each={props.options}>
             {(option) => (
-              <label class="option" for={`${props.name}-${option.id}`}>
+              <label class="option" for={`${props.name}-${option.id}`} data-tip={option.tip}>
                 <input
                   class="visually-hidden"
                   type="radio"
@@ -83,7 +84,7 @@ export function MovementBar() {
           />
         </Show>
         <Show when={studio.moving() && !studio.stacked()}>
-          <div class="position">
+          <div class="position" data-tip="position">
             <label for="position">Position</label>
             <Range
               id="position"

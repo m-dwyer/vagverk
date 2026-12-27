@@ -2,13 +2,14 @@ import { createSignal, For } from 'solid-js';
 import { DrawPad } from './DrawPad.tsx';
 import { FormulaField } from './FormulaField.tsx';
 import { ImportAudio } from './ImportAudio.tsx';
+import type { TipId } from './tips.ts';
 
 type Tab = 'draw' | 'formula' | 'import';
 
-const TABS: readonly { id: Tab; label: string }[] = [
-  { id: 'draw', label: 'Draw' },
-  { id: 'formula', label: 'Formula' },
-  { id: 'import', label: 'Import' },
+const TABS: readonly { id: Tab; label: string; tip: TipId }[] = [
+  { id: 'draw', label: 'Draw', tip: 'own-draw' },
+  { id: 'formula', label: 'Formula', tip: 'own-formula' },
+  { id: 'import', label: 'Import', tip: 'own-import' },
 ];
 
 export function OwnWave() {
@@ -21,7 +22,7 @@ export function OwnWave() {
         <div class="segmented">
           <For each={TABS}>
             {(item) => (
-              <label class="option" for={`own-tab-${item.id}`}>
+              <label class="option" for={`own-tab-${item.id}`} data-tip={item.tip}>
                 <input
                   class="visually-hidden"
                   type="radio"

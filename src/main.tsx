@@ -8,5 +8,6 @@ import './forms.css';
 import './styles.css';
 import './own-wave.css';
 import './hits.css';
+import './tips.css';
 
 render(() => <App />, document.getElementById('root')!);

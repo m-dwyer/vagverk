@@ -7,7 +7,7 @@ export function LookPicker() {
 
   return (
     <>
-      <button type="button" class="button" popovertarget="look-menu">
+      <button type="button" class="button" popovertarget="look-menu" data-tip="look">
         Look
       </button>
       <div id="look-menu" class="popover" popover="auto">
@@ -47,7 +47,7 @@ export function LookPicker() {
           <div class="segmented">
             <For each={FORMS}>
               {(form) => (
-                <label class="option" for={`look-style-${form.id}`}>
+                <label class="option" for={`look-style-${form.id}`} data-tip={`look-${form.id}`}>
                   <input
                     class="visually-hidden"
                     type="radio"

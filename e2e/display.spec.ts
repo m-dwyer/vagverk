@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { choose, expect, readout, setSlider, test } from './support.ts';
+import { choose, expect, readout, reload, setSlider, test } from './support.ts';
 
 /** Where the playhead dot is, as a percentage of the display's width, or null when not found. */
 async function playhead(page: Page): Promise<number | null> {
@@ -100,6 +100,52 @@ async function difference(page: Page, a: string, b: string): Promise<number> {
     [a, b],
   );
 }
+
+/** Loads Hoover, waits for its loop and shows the table. */
+async function hooverTable(page: Page) {
+  const display = page.locator('.display-canvas');
+  await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  await page.getByRole('button', { name: /^Hoover/ }).click();
+  await expect(readout(page)).toContainText('s loop');
+  await choose(page, 'view-loop');
+  await expect(display).toHaveAttribute('aria-label', /^Loop:/, { timeout: 30_000 });
+  await choose(page, 'view-table');
+  await expect(display).toHaveAttribute('aria-label', /^Wavetable:/);
+}
+
+test('the table view follows a moving loop while it sounds', async ({ app }) => {
+  await hooverTable(app);
+  let last = await settled(app);
+  await app.locator('.play').click();
+  for (let change = 0; change < 4; change++) {
+    await expect
+      .poll(
+        async () => {
+          const next = (await app.locator('.display-canvas').screenshot()).toString('base64');
+          const changed = next !== last;
+          last = next;
+          return changed;
+        },
+        { intervals: [300], timeout: 40_000 },
+      )
+      .toBe(true);
+  }
+  await app.locator('.play').click();
+  await settled(app);
+});
+
+test('with reduced motion the table view stays still while a loop sounds', async ({ app }) => {
+  await app.emulateMedia({ reducedMotion: 'reduce' });
+  await reload(app);
+  await hooverTable(app);
+  const before = await settled(app);
+  await app.locator('.play').click();
+  await expect(app.locator('.play')).toHaveText('Stop');
+  for (let look = 0; look < 3; look++) {
+    await app.waitForTimeout(700);
+    expect(await difference(app, before, await settled(app))).toBeLessThan(0.005);
+  }
+});
 
 test.describe('after a lost graphics context', () => {
   test.use({ ignoreConsole: /context (was )?(lost|restored)|CONTEXT_LOST/i });

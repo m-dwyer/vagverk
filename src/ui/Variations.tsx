@@ -13,12 +13,18 @@ export function Variations() {
       <section class="section variations">
         <h2 class="section-title">Variations</h2>
         <div class="variation-actions">
-          <button type="button" class="button" onClick={() => studio.variations.make()}>
+          <button
+            type="button"
+            class="button"
+            data-tip="more-variations"
+            onClick={() => studio.variations.make()}
+          >
             {kept() > 0 ? 'Replace the rest' : 'Make 12 more'}
           </button>
           <button
             type="button"
             class="button"
+            data-tip="export-all"
             disabled={items().length === 0}
             onClick={() => studio.variations.exportPicked()}
           >
@@ -27,6 +33,7 @@ export function Variations() {
           <button
             type="button"
             class="button"
+            data-tip="export-chain"
             disabled={items().length === 0}
             onClick={() => studio.variations.exportChain()}
           >
@@ -61,7 +68,7 @@ export function Variations() {
                   <span class="tile-code">{item().stem.slice(-4)}</span>
                 </button>
                 <div class="tile-actions">
-                  <label class="check" for={`variation-${i}-keep`}>
+                  <label class="check" for={`variation-${i}-keep`} data-tip="keep">
                     <input
                       type="checkbox"
                       id={`variation-${i}-keep`}
@@ -75,6 +82,7 @@ export function Variations() {
                   <button
                     type="button"
                     class="button tile-use"
+                    data-tip="use"
                     aria-label={`Use variation ${i + 1}`}
                     onClick={() => studio.variations.use(item().id)}
                   >

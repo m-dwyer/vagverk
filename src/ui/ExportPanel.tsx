@@ -6,12 +6,13 @@ import { TARGETS } from '../export/targets.ts';
 import type { ExportChoice } from '../state/studio.ts';
 import { StudioContext } from '../state/studio.ts';
 import { Select } from './Pitch.tsx';
+import type { TipId } from './tips.ts';
 
-const CHOICES: readonly { id: ExportChoice; label: string }[] = [
-  { id: 'digitakt2', label: 'Digitakt II' },
-  { id: 'tonverk', label: 'Tonverk' },
-  { id: 'both', label: 'Both' },
-  { id: 'custom', label: 'Custom' },
+const CHOICES: readonly { id: ExportChoice; label: string; tip: TipId }[] = [
+  { id: 'digitakt2', label: 'Digitakt II', tip: 'export-digitakt2' },
+  { id: 'tonverk', label: 'Tonverk', tip: 'export-tonverk' },
+  { id: 'both', label: 'Both', tip: 'export-both' },
+  { id: 'custom', label: 'Custom', tip: 'export-custom' },
 ];
 
 const SAMPLE_RATES = [
@@ -67,7 +68,7 @@ export function ExportPanel() {
         <div class="segmented">
           <For each={CHOICES}>
             {(choice) => (
-              <label class="option" for={`export-${choice.id}`}>
+              <label class="option" for={`export-${choice.id}`} data-tip={choice.tip}>
                 <input
                   class="visually-hidden"
                   type="radio"
@@ -86,7 +87,12 @@ export function ExportPanel() {
 
       <div class="file-row">
         <p class="file-name">{studio.fileName()}</p>
-        <button type="button" class="button copy-link" onClick={() => studio.copyLink()}>
+        <button
+          type="button"
+          class="button copy-link"
+          data-tip="copy-link"
+          onClick={() => studio.copyLink()}
+        >
           Copy link
         </button>
       </div>
@@ -105,6 +111,7 @@ export function ExportPanel() {
           <Select
             id="custom-rate"
             label="Sample rate"
+            tip="sample-rate"
             value={String(studio.customFormat().sampleRate)}
             options={SAMPLE_RATES}
             onChange={(v) => update({ sampleRate: Number(v) as ExportFormat['sampleRate'] })}
@@ -112,6 +119,7 @@ export function ExportPanel() {
           <Select
             id="custom-depth"
             label="Bit depth"
+            tip="bit-depth"
             value={studio.customFormat().format}
             options={BIT_DEPTHS}
             onChange={(v) => update({ format: v as ExportFormat['format'] })}
@@ -119,6 +127,7 @@ export function ExportPanel() {
           <Select
             id="custom-channels"
             label="Channels"
+            tip="channels"
             value={String(studio.customFormat().channels)}
             options={CHANNELS}
             onChange={(v) => update({ channels: v === '2' ? 2 : 1 })}
@@ -126,13 +135,14 @@ export function ExportPanel() {
           <Select
             id="custom-level"
             label="Level"
+            tip="level"
             value={studio.customFormat().level}
             options={LEVELS}
             onChange={(v) => update({ level: v as ExportFormat['level'] })}
           />
         </div>
         <Show when={!hits()}>
-          <label class="check" for="custom-loop">
+          <label class="check" for="custom-loop" data-tip="loop-points">
             <input
               type="checkbox"
               id="custom-loop"
@@ -148,6 +158,7 @@ export function ExportPanel() {
       <button
         type="button"
         class="button accent large"
+        data-tip="export"
         disabled={studio.exporting()}
         onClick={() => studio.exportNow()}
       >
@@ -155,7 +166,7 @@ export function ExportPanel() {
       </button>
 
       <Show when={studio.exportChoice() === 'tonverk' && !hits()}>
-        <label class="check" for="octave-set">
+        <label class="check" for="octave-set" data-tip="octave-set">
           <input
             type="checkbox"
             id="octave-set"
@@ -175,11 +186,12 @@ export function ExportPanel() {
         <Select
           id="table-wave-size"
           label="Wave size"
+          tip="wave-size"
           value={String(studio.tableOptions().waveSize)}
           options={waveSizes()}
           onChange={(v) => studio.setTableOptions({ waveSize: Number(v) as WaveSize })}
         />
-        <label class="check" for="table-stepped">
+        <label class="check" for="table-stepped" data-tip="stepped">
           <input
             type="checkbox"
             id="table-stepped"

@@ -20,6 +20,7 @@ export function Display() {
   let latestPosition = 0;
   let latestPeaks: Float32Array | null = null;
   let latestView: 'wave' | 'table' | 'loop' = 'wave';
+  let latestSweep = { sweeps: 0, returns: false };
 
   const tableView = createMemo(
     () => studio.moving() && studio.view() === 'table' && studio.terrain() !== null,
@@ -28,8 +29,11 @@ export function Display() {
     () => studio.stacked() && studio.view() === 'loop' && studio.loopPeaks() !== null,
   );
 
+  // A loop runs through the table by itself, so the position of a stacked sound is not heard.
+  const draggable = () => tableView() && !studio.stacked();
+
   function drag(event: PointerEvent) {
-    if (!tableView() || !host.hasPointerCapture(event.pointerId)) return;
+    if (!draggable() || !host.hasPointerCapture(event.pointerId)) return;
     const box = host.getBoundingClientRect();
     const p = (event.clientX - box.left - 24) / (box.width - 48);
     studio.setPosition(Math.max(0, Math.min(1, p)));
@@ -52,6 +56,7 @@ export function Display() {
         created.setPosition(latestPosition);
         created.setPeaks(latestPeaks);
         created.setView(latestView);
+        created.setSweeps(latestSweep.sweeps, latestSweep.returns);
         if (latest) created.update(latest);
       },
     );
@@ -99,6 +104,17 @@ export function Display() {
     (view) => {
       latestView = view;
       scope?.setView(view);
+    },
+  );
+
+  createEffect(
+    () => ({
+      sweeps: studio.stacked() && studio.moving() ? studio.current().stack.sweeps : 0,
+      returns: studio.current().table.path === 'return',
+    }),
+    (sweep) => {
+      latestSweep = sweep;
+      scope?.setSweeps(sweep.sweeps, sweep.returns);
     },
   );
 
@@ -158,12 +174,12 @@ export function Display() {
               ? `Wavetable: ${studio.heard().source}, ${studio.current().table.waves} waves`
               : `Waveform: ${studio.heard().source}, ${displayNote(studio.heard().midi)}`
         }
-        style={tableView() ? 'touch-action: pan-y' : ''}
+        style={draggable() ? 'touch-action: pan-y' : ''}
         ref={(el) => {
           host = el;
         }}
         onPointerDown={(event) => {
-          if (tableView()) host.setPointerCapture(event.pointerId);
+          if (draggable()) host.setPointerCapture(event.pointerId);
         }}
         onPointerMove={drag}
       />

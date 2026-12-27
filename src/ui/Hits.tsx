@@ -8,6 +8,7 @@ import { Kit } from './Kit.tsx';
 import { Pitch } from './Pitch.tsx';
 import { PreviewFx } from './PreviewFx.tsx';
 import { Range } from './Range.tsx';
+import type { TipId } from './tips.ts';
 
 const PARAM_NAMES: Record<(typeof SHOT_PARAMS)[number], string> = {
   sweep: 'Sweep',
@@ -20,14 +21,14 @@ const PARAM_NAMES: Record<(typeof SHOT_PARAMS)[number], string> = {
 };
 
 const BODIES = [
-  { id: 'sine', label: 'Sine' },
-  { id: 'sound', label: 'Your sound' },
+  { id: 'sine', label: 'Sine', tip: 'body-sine' satisfies TipId },
+  { id: 'sound', label: 'Your sound', tip: 'body-sound' satisfies TipId },
 ] as const;
 
-const AMOUNTS: readonly { id: RandomAmount; label: string }[] = [
-  { id: 'nudge', label: 'Nudge' },
-  { id: 'mutate', label: 'Mutate' },
-  { id: 'wild', label: 'Wild' },
+const AMOUNTS: readonly { id: RandomAmount; label: string; tip: TipId }[] = [
+  { id: 'nudge', label: 'Nudge', tip: 'nudge-hit' },
+  { id: 'mutate', label: 'Mutate', tip: 'mutate-hit' },
+  { id: 'wild', label: 'Wild', tip: 'wild-hit' },
 ];
 
 export function Hits() {
@@ -41,7 +42,7 @@ export function Hits() {
         <div class="style-row">
           <For each={SHOT_KINDS}>
             {(kind) => (
-              <label class="option" for={`shot-${kind}`}>
+              <label class="option" for={`shot-${kind}`} data-tip={`kind-${kind}`}>
                 <input
                   class="visually-hidden"
                   type="radio"
@@ -65,7 +66,7 @@ export function Hits() {
                 // `shot-noise` is the noise kind.
                 const id = param === 'noise' ? 'shot-noise-mix' : `shot-${param}`;
                 return (
-                  <div class="param">
+                  <div class="param" data-tip={`shot-${param}`}>
                     <label for={id}>{PARAM_NAMES[param]}</label>
                     <span class="param-value">{Math.round(studio.shot()[param] * 100)}%</span>
                     <Range
@@ -87,7 +88,7 @@ export function Hits() {
               <div class="segmented">
                 <For each={BODIES}>
                   {(body) => (
-                    <label class="option" for={`shot-body-${body.id}`}>
+                    <label class="option" for={`shot-body-${body.id}`} data-tip={body.tip}>
                       <input
                         class="visually-hidden"
                         type="radio"
@@ -109,7 +110,7 @@ export function Hits() {
             <button
               type="button"
               class="button primary large"
-              title="Randomise (R)"
+              data-tip="randomise"
               onClick={() => studio.randomiseShot()}
             >
               Randomise
@@ -119,7 +120,7 @@ export function Hits() {
               <div class="segmented">
                 <For each={AMOUNTS}>
                   {(amount) => (
-                    <label class="option" for={`amount-${amount.id}`}>
+                    <label class="option" for={`amount-${amount.id}`} data-tip={amount.tip}>
                       <input
                         class="visually-hidden"
                         type="radio"
@@ -138,7 +139,7 @@ export function Hits() {
             <button
               type="button"
               class="button large"
-              title="Make a kit (B)"
+              data-tip="make-kit"
               onClick={() => studio.kit.make('kit')}
             >
               Make a kit
@@ -146,7 +147,7 @@ export function Hits() {
             <button
               type="button"
               class="button large"
-              title="Make 12 more like this (V)"
+              data-tip="more-hits"
               onClick={() => studio.kit.make('more')}
             >
               Make 12 more like this

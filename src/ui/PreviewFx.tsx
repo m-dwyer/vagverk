@@ -4,6 +4,7 @@ import { StudioContext } from '../state/studio.ts';
 import { FX_EFFECT_LABELS, formatHz } from './labels.ts';
 import { Select } from './Pitch.tsx';
 import { Range } from './Range.tsx';
+import type { TipId } from './tips.ts';
 
 const EFFECT_OPTIONS = Object.entries(FX_EFFECT_LABELS).map(([value, label]) => ({
   value,
@@ -14,11 +15,16 @@ function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-function FxSlider(props: { field: 'cutoff' | 'reso' | 'amount'; label: string; readout: string }) {
+function FxSlider(props: {
+  field: 'cutoff' | 'reso' | 'amount';
+  label: string;
+  readout: string;
+  tip: TipId;
+}) {
   const studio = useContext(StudioContext);
 
   return (
-    <div class="param">
+    <div class="param" data-tip={props.tip}>
       <label for={`fx-${props.field}`}>{props.label}</label>
       <span class="param-value">{props.readout}</span>
       <Range
@@ -39,7 +45,7 @@ export function PreviewFx() {
 
   return (
     <div class="panel">
-      <label class="check" for="fx-on">
+      <label class="check" for="fx-on" data-tip="fx-on">
         <input
           type="checkbox"
           id="fx-on"
@@ -55,17 +61,29 @@ export function PreviewFx() {
           <FxSlider
             field="cutoff"
             label="Low-pass"
+            tip="fx-cutoff"
             readout={formatHz(40 * 2 ** (9 * studio.fx().cutoff))}
           />
-          <FxSlider field="reso" label="Resonance" readout={percent(studio.fx().reso)} />
+          <FxSlider
+            field="reso"
+            label="Resonance"
+            tip="fx-reso"
+            readout={percent(studio.fx().reso)}
+          />
           <Select
             id="fx-effect"
             label="Effect"
+            tip="fx-effect"
             value={studio.fx().effect}
             options={EFFECT_OPTIONS}
             onChange={(v) => studio.setFx({ effect: v as FxEffect })}
           />
-          <FxSlider field="amount" label="Amount" readout={percent(studio.fx().amount)} />
+          <FxSlider
+            field="amount"
+            label="Amount"
+            tip="fx-amount"
+            readout={percent(studio.fx().amount)}
+          />
         </div>
       </Show>
       <p class="help" id="fx-help">

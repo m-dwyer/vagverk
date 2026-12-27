@@ -93,7 +93,7 @@ export function HarmonicEditor() {
 
   return (
     <div class="panel">
-      <div class="harmonics-display">
+      <div class="harmonics-display" data-tip="harmonics">
         <fieldset
           class="harmonics"
           aria-label="Harmonics"
@@ -150,6 +150,7 @@ export function HarmonicEditor() {
         <button
           type="button"
           class="button"
+          data-tip="harmonics-release"
           disabled={!hasPins()}
           onClick={() => studio.clearPins()}
         >

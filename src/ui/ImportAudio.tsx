@@ -5,6 +5,7 @@ import { displayNote, midiToHz } from '../model/pitch.ts';
 import { StudioContext } from '../state/studio.ts';
 import { Select } from './Pitch.tsx';
 import { Range } from './Range.tsx';
+import type { TipId } from './tips.ts';
 
 const MAX_BYTES = 200 * 1024 * 1024;
 const MAX_SECONDS = 60;
@@ -219,7 +220,7 @@ export function ImportAudio() {
         }}
       >
         <span>Drop audio here, or</span>
-        <label class="button own-file" for="own-file">
+        <label class="button own-file" for="own-file" data-tip="choose-file">
           <input
             class="visually-hidden"
             type="file"
@@ -272,14 +273,26 @@ export function ImportAudio() {
             <div class="fields">
               <For
                 each={[
-                  { id: 'own-from', label: 'From', min: 0, max: 1 - MIN_SPAN },
-                  { id: 'own-to', label: 'To', min: MIN_SPAN, max: 1 },
+                  {
+                    id: 'own-from',
+                    label: 'From',
+                    min: 0,
+                    max: 1 - MIN_SPAN,
+                    tip: 'own-range-from' satisfies TipId,
+                  },
+                  {
+                    id: 'own-to',
+                    label: 'To',
+                    min: MIN_SPAN,
+                    max: 1,
+                    tip: 'own-range-to' satisfies TipId,
+                  },
                 ]}
               >
                 {(slider) => {
                   const value = () => (slider.id === 'own-from' ? from() : to());
                   return (
-                    <div class="field">
+                    <div class="field" data-tip={slider.tip}>
                       <label for={slider.id}>
                         {slider.label}{' '}
                         <span class="help">
@@ -303,6 +316,7 @@ export function ImportAudio() {
             <Select
               id="own-note"
               label="Note"
+              tip="own-note"
               value={String(semitones())}
               options={noteOptions()}
               onChange={(value) => {
@@ -319,7 +333,11 @@ export function ImportAudio() {
         <div class="segmented">
           <For each={[false, true]}>
             {(table) => (
-              <label class="option" for={table ? 'own-table' : 'own-single'}>
+              <label
+                class="option"
+                for={table ? 'own-table' : 'own-single'}
+                data-tip={table ? 'own-table' : 'own-single'}
+              >
                 <input
                   class="visually-hidden"
                   type="radio"

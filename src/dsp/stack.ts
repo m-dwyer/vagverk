@@ -109,6 +109,12 @@ function waveTables(tones: readonly Tone[], harmonics: number): Float64Array {
   return tables;
 }
 
+/** Where the sweep is in the table (0..1) at `phase` of the loop, leaving out each voice's stray. */
+export function sweepPlace(phase: number, sweeps: number): number {
+  const x = (sweeps * phase) % 1;
+  return 1 - Math.abs(2 * x - 1);
+}
+
 /** 4-point cubic Hermite between t[i] and t[i + 1]. */
 function cubic(t: Float64Array, i: number, f: number): number {
   const y0 = t[i - 1]!;

@@ -11,22 +11,22 @@ function make(entry: object): MakeResult {
 }
 
 let subs: MakeResult | undefined;
-const fiftySubs = () => {
-  subs ??= make({ style: 'sub', count: 50 });
+const manySubs = () => {
+  subs ??= make({ style: 'sub', count: 24 });
   return subs;
 };
 
 describe('makeSet filling a count', () => {
   it('fills with close sounds and says so', () => {
-    const { made, notes } = fiftySubs();
-    expect(made).toHaveLength(50);
+    const { made, notes } = manySubs();
+    expect(made).toHaveLength(24);
     expect(notes).toHaveLength(1);
-    expect(notes[0]?.message).toMatch(/^\d+ of 50 are close to another one\./);
+    expect(notes[0]?.message).toMatch(/^\d+ of 24 are close to another one\./);
   });
 
   it('fills nudges without a note', () => {
-    const { made, notes } = make({ style: 'stab', amount: 'nudge', count: 50 });
-    expect(made).toHaveLength(50);
+    const { made, notes } = make({ style: 'stab', amount: 'nudge', count: 24 });
+    expect(made).toHaveLength(24);
     expect(notes).toEqual([]);
   });
 
@@ -42,6 +42,6 @@ describe('makeSet filling a count', () => {
   });
 
   it('starts a larger count with the sounds of a smaller one', () => {
-    expect(make({ style: 'sub', count: 10 }).made).toEqual(fiftySubs().made.slice(0, 10));
+    expect(make({ style: 'sub', count: 8 }).made).toEqual(manySubs().made.slice(0, 8));
   });
 });

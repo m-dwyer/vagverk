@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loopPeaks, planLong, renderLong } from '../src/dsp/stack.ts';
+import { loopPeaks, planLong, renderLong, sweepPlace } from '../src/dsp/stack.ts';
 import { makeRecipe } from '../src/model/recipe.ts';
 import type { Stack } from '../src/model/stack.ts';
 import { makeStack } from '../src/model/stack.ts';
@@ -36,6 +36,13 @@ function largestStep(x: Float64Array): number {
   for (let n = 1; n < x.length; n++) max = Math.max(max, Math.abs(x[n]! - x[n - 1]!));
   return max;
 }
+
+describe('sweepPlace', () => {
+  it('runs through the table and back once for each sweep', () => {
+    expect([0, 0.25, 0.5, 0.75].map((phase) => sweepPlace(phase, 1))).toEqual([0, 0.5, 1, 0.5]);
+    expect([0.125, 0.25, 0.5, 0.75].map((phase) => sweepPlace(phase, 2))).toEqual([0.5, 1, 0, 1]);
+  });
+});
 
 /** The part of the mean square that sits on whole bin k of the loop. */
 function power(x: Float64Array, k: number): number {

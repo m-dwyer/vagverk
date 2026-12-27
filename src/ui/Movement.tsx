@@ -28,6 +28,7 @@ export function Movement() {
           <Select
             id="table-waves"
             label="Waves"
+            tip="waves"
             value={String(studio.current().table.waves)}
             options={WAVE_OPTIONS}
             onChange={(v) => studio.setTable({ waves: Number(v) as WaveCount })}
@@ -35,6 +36,7 @@ export function Movement() {
           <Select
             id="table-path"
             label="Path"
+            tip="path"
             value={studio.current().table.path}
             options={PATH_OPTIONS}
             onChange={(v) => studio.setTable({ path: v as Path })}
@@ -44,7 +46,7 @@ export function Movement() {
             <div class="segmented">
               <For each={MORPHS}>
                 {(morph) => (
-                  <label class="option" for={`morph-${morph}`}>
+                  <label class="option" for={`morph-${morph}`} data-tip={`morph-${morph}`}>
                     <input
                       class="visually-hidden"
                       type="radio"
@@ -60,7 +62,7 @@ export function Movement() {
               </For>
             </div>
           </fieldset>
-          <div class="param">
+          <div class="param" data-tip="curve">
             <label for="table-curve">Curve</label>
             <span class="param-value">{formatParam('asym', studio.current().table.curve, 0)}</span>
             <Range
@@ -81,15 +83,26 @@ export function Movement() {
           </div>
         </div>
         <div class="movement-actions">
-          <button type="button" class="button" onClick={() => studio.swapEnds()}>
+          <button
+            type="button"
+            class="button"
+            data-tip="swap-ends"
+            onClick={() => studio.swapEnds()}
+          >
             Swap start and end
           </button>
-          <button type="button" class="button" onClick={() => studio.copyStartToEnd()}>
+          <button
+            type="button"
+            class="button"
+            data-tip="copy-end"
+            onClick={() => studio.copyStartToEnd()}
+          >
             Copy start to end
           </button>
           <button
             type="button"
             class="button"
+            data-tip="auto-end"
             disabled={studio.current().table.end === null}
             onClick={() => studio.automaticEnd()}
           >

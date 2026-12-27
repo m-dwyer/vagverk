@@ -133,19 +133,39 @@ export function DrawPad() {
       </svg>
       <p class="help">Drag across the pad to draw. With a keyboard, use Formula.</p>
       <div class="own-actions">
-        <button type="button" class="button" onClick={() => replace(smooth(current()))}>
+        <button
+          type="button"
+          class="button"
+          data-tip="draw-smooth"
+          onClick={() => replace(smooth(current()))}
+        >
           Smooth
         </button>
-        <button type="button" class="button" onClick={() => replace(current().slice().reverse())}>
+        <button
+          type="button"
+          class="button"
+          data-tip="draw-reverse"
+          onClick={() => replace(current().slice().reverse())}
+        >
           Reverse
         </button>
-        <button type="button" class="button" onClick={() => replace(current().map((v) => -v))}>
+        <button
+          type="button"
+          class="button"
+          data-tip="draw-flip"
+          onClick={() => replace(current().map((v) => -v))}
+        >
           Flip
         </button>
-        <button type="button" class="button" onClick={() => studio.bakeSound()}>
+        <button
+          type="button"
+          class="button"
+          data-tip="draw-current"
+          onClick={() => studio.bakeSound()}
+        >
           Start from the current sound
         </button>
-        <button type="button" class="button" onClick={() => replace(SINE)}>
+        <button type="button" class="button" data-tip="draw-clear" onClick={() => replace(SINE)}>
           Clear
         </button>
       </div>

@@ -52,7 +52,7 @@ export function FormulaField() {
 
   return (
     <div class="panel">
-      <div class="field">
+      <div class="field" data-tip="formula-text">
         <label for="own-formula">Formula</label>
         <input
           class="text-input own-formula"
@@ -77,6 +77,7 @@ export function FormulaField() {
       <Select
         id="own-formula-examples"
         label="Examples"
+        tip="formula-examples"
         value={FORMULA_EXAMPLES.some((example) => example.text === text()) ? text() : ''}
         options={EXAMPLE_OPTIONS}
         onChange={(value) => {

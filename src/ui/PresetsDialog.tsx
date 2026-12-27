@@ -141,6 +141,7 @@ export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
                 type="button"
                 class="button"
                 aria-label={`Favourite ${preset().name}`}
+                data-tip="favourite"
                 aria-pressed={preset().favourite ? 'true' : 'false'}
                 onClick={() => studio.toggleFavourite(preset().id)}
               >
@@ -214,15 +215,26 @@ export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
             });
           }}
         />
-        <button type="button" class="button" onClick={() => fileInput.click()}>
+        <button
+          type="button"
+          class="button"
+          data-tip="preset-import"
+          onClick={() => fileInput.click()}
+        >
           Import file
         </button>
-        <button type="button" class="button" onClick={() => download(studio.exportPresets())}>
+        <button
+          type="button"
+          class="button"
+          data-tip="preset-export"
+          onClick={() => download(studio.exportPresets())}
+        >
           Export all
         </button>
         <button
           type="button"
           class="button"
+          data-tip="preset-pack"
           disabled={studio.presets().length === 0}
           onClick={() => studio.exportPresetPack()}
         >

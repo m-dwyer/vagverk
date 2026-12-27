@@ -5,6 +5,7 @@ import { PARAM_SPECS, resolveParams } from '../model/recipe.ts';
 import { StudioContext } from '../state/studio.ts';
 import { formatParam, PARAM_LABELS } from './labels.ts';
 import { Range } from './Range.tsx';
+import type { TipId } from './tips.ts';
 
 export function LockButton(props: { label: string; locked: boolean; onToggle: () => void }) {
   return (
@@ -12,6 +13,7 @@ export function LockButton(props: { label: string; locked: boolean; onToggle: ()
       type="button"
       class={['lock', { 'lock-on': props.locked }]}
       aria-label={props.label}
+      data-tip="lock"
       aria-pressed={props.locked ? 'true' : 'false'}
       onClick={() => props.onToggle()}
     >
@@ -32,6 +34,7 @@ export function ParamSlider(props: { id: ParamId }) {
     props.id === 'colour' && studio.active().source === 'own' && studio.ownCount() > 1
       ? 'Position'
       : PARAM_LABELS[props.id];
+  const tip = (): TipId => (props.id === 'colour' ? `colour-${studio.active().source}` : props.id);
 
   const readout = () => {
     const recipe = studio.active();
@@ -43,7 +46,7 @@ export function ParamSlider(props: { id: ParamId }) {
   };
 
   return (
-    <div class="param param-lockable">
+    <div class="param param-lockable" data-tip={tip()}>
       <label for={`param-${props.id}`}>{label()}</label>
       <span class="param-value">{readout()}</span>
       <Range

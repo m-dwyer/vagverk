@@ -19,6 +19,7 @@ import { SaveDialog } from './ui/SaveDialog.tsx';
 import { Sources } from './ui/Sources.tsx';
 import { Styles } from './ui/Styles.tsx';
 import { installShortcuts } from './ui/shortcuts.ts';
+import { Tips } from './ui/Tips.tsx';
 import { Transport } from './ui/Transport.tsx';
 import { Variations } from './ui/Variations.tsx';
 
@@ -89,6 +90,7 @@ export function App() {
       </main>
       <PresetsDialog open={presetsOpen()} onClose={() => setPresetsOpen(false)} />
       <SaveDialog open={saveOpen()} onClose={() => setSaveOpen(false)} />
+      <Tips />
     </StudioContext>
   );
 }

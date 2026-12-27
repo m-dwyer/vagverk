@@ -41,7 +41,7 @@ export function SaveDialog(props: { open: boolean; onClose: () => void }) {
         }}
       >
         <h2 id="save-title">Save preset</h2>
-        <div class="field">
+        <div class="field" data-tip="save-name">
           <label for="save-name">Name</label>
           <input
             class="text-input"
@@ -56,7 +56,7 @@ export function SaveDialog(props: { open: boolean; onClose: () => void }) {
             }}
           />
         </div>
-        <div class="field">
+        <div class="field" data-tip="tags">
           <label for="save-tags">Tags, separated by commas</label>
           <input
             class="text-input"
