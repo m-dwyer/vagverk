@@ -41,6 +41,12 @@ export function App() {
   const [saveOpen, setSaveOpen] = createSignal(false);
 
   onSettled(() => installShortcuts(studio, () => setSaveOpen(true)));
+  onSettled(() => {
+    const open = () => studio.openLink();
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  });
 
   return (
     <StudioContext value={studio}>

@@ -52,7 +52,7 @@ export function Macros() {
           min={0}
           max={1}
           step={0.01}
-          value={studio.doc().table.motion}
+          value={studio.current().table.motion}
           origin={0}
           onInput={(v) => studio.previewMotion(v)}
           onChange={() => studio.endGesture()}
@@ -74,7 +74,7 @@ export function Macros() {
           min={0}
           max={1}
           step={0.01}
-          value={studio.doc().stack.thick}
+          value={studio.current().stack.thick}
           origin={0}
           onInput={(v) => studio.previewThick(v)}
           onChange={() => studio.endGesture()}

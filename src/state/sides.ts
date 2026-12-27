@@ -29,6 +29,11 @@ export function writeActive(doc: Doc, side: Side, recipe: Recipe): Doc {
   return side === 'end' ? { ...doc, table: { ...doc.table, end: recipe } } : { ...doc, recipe };
 }
 
+/** The document as it would be if an auditioned variation were used now. */
+export function adopt(doc: Doc, side: Side, chosen: Recipe | null): Doc {
+  return chosen ? { ...writeActive(doc, side, chosen), presetName: null } : doc;
+}
+
 export function writeTable(doc: Doc, patch: Partial<Table>): Doc {
   const old = doc.table;
   const table = makeTable({ ...old, ...patch });

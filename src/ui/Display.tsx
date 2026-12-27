@@ -21,14 +21,11 @@ export function Display() {
   let latestPeaks: Float32Array | null = null;
   let latestView: 'wave' | 'table' | 'loop' = 'wave';
 
-  // An auditioned variation is a single wave, whatever the document is doing.
-  const movement = createMemo(() => studio.moving() && studio.variations.auditioned() === null);
   const tableView = createMemo(
-    () => movement() && studio.view() === 'table' && studio.terrain() !== null,
+    () => studio.moving() && studio.view() === 'table' && studio.terrain() !== null,
   );
-  const stacked = createMemo(() => studio.stacked() && studio.variations.auditioned() === null);
   const loopView = createMemo(
-    () => stacked() && studio.view() === 'loop' && studio.loopPeaks() !== null,
+    () => studio.stacked() && studio.view() === 'loop' && studio.loopPeaks() !== null,
   );
 
   function drag(event: PointerEvent) {
@@ -115,11 +112,15 @@ export function Display() {
   const readout = () => {
     const { midi } = studio.heard();
     const pitch = [displayNote(midi), `MIDI ${midi}`, `${midiToHz(midi).toFixed(1)} Hz`];
-    const end = movement() && studio.side() === 'end' ? ['End sound'] : [];
-    if (stacked()) {
-      const { seconds, chord, thick, voices } = studio.doc().stack;
+    const { items, auditionId } = studio.variations;
+    const number = items().findIndex((item) => item.id === auditionId()) + 1;
+    const variation = number > 0 ? [`Variation ${number}`] : [];
+    const end = studio.moving() && studio.side() === 'end' ? ['End sound'] : [];
+    if (studio.stacked()) {
+      const { seconds, chord, thick, voices } = studio.current().stack;
       const count = thick > 0 ? voices : 1;
       return [
+        ...variation,
         ...end,
         `${seconds} s loop`,
         ...(chord === 'none' ? [] : [CHORD_LABELS[chord]]),
@@ -127,19 +128,18 @@ export function Display() {
         ...pitch,
       ].join(' · ');
     }
-    if (movement()) {
-      const { waves } = studio.doc().table;
+    if (studio.moving()) {
+      const { waves } = studio.current().table;
       return [
+        ...variation,
         ...end,
         `Wave ${Math.round(studio.position() * (waves - 1)) + 1} of ${waves}`,
         ...pitch,
       ].join(' · ');
     }
     const { length, cycles, cents } = studio.loop().plan;
-    const { items, auditionId } = studio.variations;
-    const number = items().findIndex((item) => item.id === auditionId()) + 1;
     return [
-      ...(number > 0 ? [`Variation ${number}`] : []),
+      ...variation,
       ...pitch,
       `${length} samples, ${cycles} ${cycles === 1 ? 'cycle' : 'cycles'}`,
       tuning(cents),
@@ -153,9 +153,9 @@ export function Display() {
         role="img"
         aria-label={
           loopView()
-            ? `Loop: ${studio.heard().source}, ${studio.doc().stack.seconds} ${studio.doc().stack.seconds === 1 ? 'second' : 'seconds'}`
+            ? `Loop: ${studio.heard().source}, ${studio.current().stack.seconds} ${studio.current().stack.seconds === 1 ? 'second' : 'seconds'}`
             : tableView()
-              ? `Wavetable: ${studio.heard().source}, ${studio.doc().table.waves} waves`
+              ? `Wavetable: ${studio.heard().source}, ${studio.current().table.waves} waves`
               : `Waveform: ${studio.heard().source}, ${displayNote(studio.heard().midi)}`
         }
         style={tableView() ? 'touch-action: pan-y' : ''}

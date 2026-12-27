@@ -18,7 +18,7 @@ export function Styles() {
                 id={`style-${id}`}
                 name="style"
                 value={id}
-                checked={studio.doc().style === id}
+                checked={studio.current().style === id}
                 onChange={() => studio.setStyle(id)}
               />
               {STYLES[id].label}

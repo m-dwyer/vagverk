@@ -21,7 +21,7 @@ export function Transport() {
   const playing = () => !hits() && studio.sounding() !== null;
 
   const keys = createMemo(() => {
-    const { midi } = hits() ? studio.shot() : studio.doc().recipe;
+    const { midi } = hits() ? studio.shot() : studio.current().recipe;
     const base = midi - (midi % 12);
     return Array.from({ length: 25 }, (_, i) => base + i);
   });
@@ -45,7 +45,7 @@ export function Transport() {
         disabled={!studio.supported}
         onClick={() => {
           if (hits()) studio.playShot();
-          else if (studio.sounding() === null) studio.play(studio.doc().recipe.midi);
+          else if (studio.sounding() === null) studio.play(studio.current().recipe.midi);
           else studio.stop();
         }}
       >

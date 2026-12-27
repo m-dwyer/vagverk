@@ -28,14 +28,14 @@ export function Movement() {
           <Select
             id="table-waves"
             label="Waves"
-            value={String(studio.doc().table.waves)}
+            value={String(studio.current().table.waves)}
             options={WAVE_OPTIONS}
             onChange={(v) => studio.setTable({ waves: Number(v) as WaveCount })}
           />
           <Select
             id="table-path"
             label="Path"
-            value={studio.doc().table.path}
+            value={studio.current().table.path}
             options={PATH_OPTIONS}
             onChange={(v) => studio.setTable({ path: v as Path })}
           />
@@ -51,7 +51,7 @@ export function Movement() {
                       id={`morph-${morph}`}
                       name="morph"
                       value={morph}
-                      checked={studio.doc().table.morph === morph}
+                      checked={studio.current().table.morph === morph}
                       onChange={() => studio.setTable({ morph })}
                     />
                     {MORPH_LABELS[morph]}
@@ -62,14 +62,14 @@ export function Movement() {
           </fieldset>
           <div class="param">
             <label for="table-curve">Curve</label>
-            <span class="param-value">{formatParam('asym', studio.doc().table.curve, 0)}</span>
+            <span class="param-value">{formatParam('asym', studio.current().table.curve, 0)}</span>
             <Range
               class="param-range"
               id="table-curve"
               min={-1}
               max={1}
               step={0.01}
-              value={studio.doc().table.curve}
+              value={studio.current().table.curve}
               origin={0.5}
               onInput={(v) => studio.previewCurve(v)}
               onChange={() => studio.endGesture()}
@@ -90,7 +90,7 @@ export function Movement() {
           <button
             type="button"
             class="button"
-            disabled={studio.doc().table.end === null}
+            disabled={studio.current().table.end === null}
             onClick={() => studio.automaticEnd()}
           >
             Automatic end

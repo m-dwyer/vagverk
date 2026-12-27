@@ -1,7 +1,17 @@
 import type { Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { planLoop } from '../src/model/pitch.ts';
-import { download, expect, fileName, parseWav, readName, readout, test, undo } from './support.ts';
+import {
+  download,
+  expect,
+  fileName,
+  parseWav,
+  readName,
+  readout,
+  setSlider,
+  test,
+  undo,
+} from './support.ts';
 
 const plays = (page: Page) => page.getByRole('button', { name: /^Play variation/ });
 
@@ -10,15 +20,51 @@ async function make(page: Page) {
   await expect(plays(page)).toHaveCount(12, { timeout: 30_000 });
 }
 
-test('auditioning a variation leaves the sound alone', async ({ app }) => {
+test('auditioning a variation makes it the sound until the tile is clicked again', async ({
+  app,
+}) => {
   const name = await readName(app);
   await make(app);
+  const code = await app.locator('.tile-code').nth(2).innerText();
   await plays(app).nth(2).click();
-  await expect(readout(app)).toContainText('Variation 3');
+  await expect(readout(app)).toHaveText(/^Variation 3/);
+  await expect(fileName(app)).toContainText(code);
   await expect(app.locator('.play')).toHaveText('Stop');
   await plays(app).nth(2).click();
   await expect(app.locator('.play')).toHaveText('Play');
   await expect(fileName(app)).toHaveText(name);
+});
+
+test('an edit while auditioning starts from the variation and undoes in one step', async ({
+  app,
+}) => {
+  const name = await readName(app);
+  await make(app);
+  const code = await app.locator('.tile-code').nth(2).innerText();
+  await plays(app).nth(2).click();
+  await expect(readout(app)).toHaveText(/^Variation 3/);
+  const twist = Number(await app.locator('#macro-twist').inputValue());
+  const target = twist > 0.5 ? twist - 0.01 : twist + 0.01;
+  await setSlider(app, 'macro-twist', target);
+  await expect(readout(app)).not.toContainText('Variation');
+  const edited = await readName(app);
+  expect(edited).not.toBe(name);
+  await undo(app);
+  await expect(fileName(app)).toHaveText(name);
+  await app.getByRole('button', { name: 'Use variation 3', exact: true }).click();
+  await expect(fileName(app)).toContainText(code);
+  await setSlider(app, 'macro-twist', target);
+  await expect(fileName(app)).toHaveText(edited);
+});
+
+test('a thick sound keeps the loop view while auditioning', async ({ app }) => {
+  await setSlider(app, 'macro-thick', 0.7);
+  const display = app.locator('.display-canvas');
+  await expect(display).toHaveAttribute('aria-label', /^Loop:/);
+  await make(app);
+  await plays(app).nth(2).click();
+  await expect(readout(app)).toHaveText(/^Variation 3/);
+  await expect(display).toHaveAttribute('aria-label', /^Loop:/);
 });
 
 test('kept variations stay and export as a pack', async ({ app }) => {

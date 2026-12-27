@@ -84,7 +84,12 @@ export function ExportPanel() {
         </div>
       </fieldset>
 
-      <p class="file-name">{studio.fileName()}</p>
+      <div class="file-row">
+        <p class="file-name">{studio.fileName()}</p>
+        <button type="button" class="button copy-link" onClick={() => studio.copyLink()}>
+          Copy link
+        </button>
+      </div>
 
       <For each={studio.exportSummaries()}>
         {(summary) => (

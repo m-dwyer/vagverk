@@ -16,7 +16,7 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
   const studio = useContext(StudioContext);
 
   const edited = createMemo(() => {
-    const { presetName, recipe, style, table, shot, stack } = studio.doc();
+    const { presetName, recipe, style, table, shot, stack } = studio.current();
     if (studio.mode() === 'hits') {
       const hits = studio
         .presets()
@@ -56,7 +56,7 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
           </For>
         </div>
       </fieldset>
-      <Show when={studio.doc().presetName}>
+      <Show when={studio.current().presetName}>
         {(name) => (
           <p class="preset-name">
             {name()}

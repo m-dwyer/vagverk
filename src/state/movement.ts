@@ -50,7 +50,6 @@ export interface MovementDeps {
   style(): StyleId;
   table(): Table;
   moving(): boolean;
-  auditioned(): Recipe | null;
   // Whether the device for the current export choice glides between waves.
   smooth(options: TableOptions): boolean;
   // Whether that device plays each wave from its own start.
@@ -85,7 +84,7 @@ export function createMovement(deps: MovementDeps) {
 
   // Moving through the waves is not read here, so it renders nothing.
   const request = createMemo<TableRequest | null>(() => {
-    if (!deps.moving() || deps.auditioned() !== null) return null;
+    if (!deps.moving()) return null;
     const recipe = deps.recipe();
     const table = deps.table();
     return { recipe, end: endSound(recipe, deps.style(), table), table, alignEach: alignEach() };

@@ -649,9 +649,36 @@ p {
 
 /* Export */
 
+.file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .file-name {
+  min-width: 0;
   font-family: "Spline Sans Mono Variable", monospace;
   overflow-wrap: anywhere;
+}
+
+/* The negative margin keeps the row near a line of text high, so Export stays where it was. */
+.copy-link {
+  min-height: 32px;
+  margin-block: calc(0.7rem - 16px);
+  padding-block: 2px;
+  font-size: 0.875rem;
+}
+
+@media (pointer: coarse) {
+  .file-row {
+    row-gap: 12px;
+  }
+
+  .copy-link {
+    min-height: var(--control);
+    margin-block: calc(0.7rem - var(--control) / 2);
+  }
 }
 
 .setup-title {

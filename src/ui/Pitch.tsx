@@ -56,7 +56,7 @@ const HIT_OCTAVES = OCTAVES.slice(1);
 export function Pitch() {
   const studio = useContext(StudioContext);
   const hits = () => studio.mode() === 'hits';
-  const midi = () => (hits() ? studio.shot().midi : studio.doc().recipe.midi);
+  const midi = () => (hits() ? studio.shot().midi : studio.current().recipe.midi);
   const key = () => midi() % 12;
   const octave = () => Math.floor(midi() / 12);
 

@@ -92,7 +92,7 @@ export function ImportAudio() {
     if (own === null) return false;
     studio.previewOwn(own);
     open = true;
-    if (wantMotion && studio.doc().table.motion === 0) studio.previewMotion(1);
+    if (wantMotion && studio.current().table.motion === 0) studio.previewMotion(1);
     wantMotion = false;
     return true;
   }

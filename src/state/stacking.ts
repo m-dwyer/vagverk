@@ -18,7 +18,6 @@ export interface StackingDeps {
   stack(): Stack;
   moving(): boolean;
   stacked(): boolean;
-  auditioned(): Recipe | null;
 }
 
 export function createStacking(deps: StackingDeps) {
@@ -34,7 +33,7 @@ export function createStacking(deps: StackingDeps) {
   });
 
   const request = createMemo<Sound | null>(() => {
-    if (!deps.stacked() || deps.auditioned() !== null) return null;
+    if (!deps.stacked()) return null;
     return { recipe: deps.recipe(), style: deps.style(), table: deps.table(), stack: deps.stack() };
   });
 

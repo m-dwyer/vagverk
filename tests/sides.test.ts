@@ -6,6 +6,7 @@ import { styleStart } from '../src/model/styles.ts';
 import { autoEnd, makeTable } from '../src/model/table.ts';
 import {
   activeRecipe,
+  adopt,
   automaticEnd,
   copyStartToEnd,
   swapEnds,
@@ -74,6 +75,19 @@ describe('sides', () => {
     expect(writeActive(doc, 'end', activeRecipe(doc, 'end'))).toBe(doc);
     expect(writeMidi(doc, start.midi)).toBe(doc);
     expect(writeStack(doc, { thick: 0 })).toBe(doc);
+  });
+
+  it('adopts an auditioned sound on the chosen side and drops the preset name', () => {
+    const named: Doc = { ...doc, presetName: 'Mine' };
+    expect(adopt(named, 'start', null)).toBe(named);
+    const first = adopt(named, 'start', other);
+    expect(first.recipe).toBe(other);
+    expect(first.presetName).toBeNull();
+    expect(first.table).toBe(named.table);
+    expect(first.stack).toBe(named.stack);
+    const last = adopt(named, 'end', other);
+    expect(last.recipe).toBe(named.recipe);
+    expect(last.table.end).toBe(other);
   });
 
   it('writes the stack without touching either sound', () => {

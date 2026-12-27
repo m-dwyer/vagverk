@@ -17,7 +17,7 @@ export function ChordSelect(props: { id: string }) {
     <Select
       id={props.id}
       label="Chord"
-      value={studio.doc().stack.chord}
+      value={studio.current().stack.chord}
       options={CHORD_OPTIONS}
       onChange={(v) => studio.setStack({ chord: v as ChordId })}
     />
@@ -31,7 +31,7 @@ export function LengthSelect(props: { id: string }) {
     <Select
       id={props.id}
       label="Length"
-      value={String(studio.doc().stack.seconds)}
+      value={String(studio.current().stack.seconds)}
       options={SECONDS_OPTIONS}
       onChange={(v) => studio.setStack({ seconds: Number(v) as Stack['seconds'] })}
     />
@@ -45,7 +45,7 @@ export function SweepsSelect(props: { id: string }) {
     <Select
       id={props.id}
       label="Sweeps"
-      value={String(studio.doc().stack.sweeps)}
+      value={String(studio.current().stack.sweeps)}
       options={SWEEPS_OPTIONS}
       onChange={(v) => studio.setStack({ sweeps: Number(v) as Stack['sweeps'] })}
     />
@@ -78,7 +78,7 @@ function StackSlider(props: {
         min={props.min}
         max={props.max}
         step={props.step}
-        value={studio.doc().stack[props.field]}
+        value={studio.current().stack[props.field]}
         onInput={(v) => studio.previewStack({ [props.field]: v })}
         onChange={() => studio.endGesture()}
       />
@@ -113,7 +113,7 @@ export function StackSection() {
             min={1}
             max={9}
             step={1}
-            readout={String(studio.doc().stack.voices)}
+            readout={String(studio.current().stack.voices)}
           />
           <StackSlider
             field="detune"
@@ -121,7 +121,7 @@ export function StackSection() {
             min={0}
             max={1}
             step={0.01}
-            readout={`${Math.round(60 * studio.doc().stack.detune)} cents`}
+            readout={`${Math.round(60 * studio.current().stack.detune)} cents`}
           />
           <StackSlider
             field="width"
@@ -129,7 +129,7 @@ export function StackSection() {
             min={0}
             max={1}
             step={0.01}
-            readout={percent(studio.doc().stack.width)}
+            readout={percent(studio.current().stack.width)}
           />
           <StackSlider
             field="wander"
@@ -137,7 +137,7 @@ export function StackSection() {
             min={0}
             max={1}
             step={0.01}
-            readout={percent(studio.doc().stack.wander)}
+            readout={percent(studio.current().stack.wander)}
           />
         </div>
       </Show>

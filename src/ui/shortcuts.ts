@@ -51,7 +51,7 @@ export function installShortcuts(studio: Studio, openSave: () => void): () => vo
       e.preventDefault();
       if (e.repeat) return;
       if (hits) studio.playShot();
-      else if (studio.sounding() === null) studio.play(studio.doc().recipe.midi);
+      else if (studio.sounding() === null) studio.play(studio.current().recipe.midi);
       else studio.stop();
     } else if (e.repeat) {
       return;
@@ -68,7 +68,7 @@ export function installShortcuts(studio: Studio, openSave: () => void): () => vo
     } else {
       const offset = key.length === 1 ? NOTE_KEYS.indexOf(key) : -1;
       if (offset < 0) return;
-      const { midi } = hits ? studio.shot() : studio.doc().recipe;
+      const { midi } = hits ? studio.shot() : studio.current().recipe;
       held = key;
       studio.play(midi - (midi % 12) + offset);
     }

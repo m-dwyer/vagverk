@@ -52,6 +52,13 @@ export function createVariations(deps: VariationDeps) {
   const auditioned = createMemo(
     () => items().find((item) => item.id === auditionId())?.recipe ?? null,
   );
+  // Kept beside the signal, so that an edit right after a change of audition starts from the
+  // right sound.
+  let pending: Recipe | null = null;
+  function hold(item: VariationItem | null) {
+    pending = item?.recipe ?? null;
+    setAuditionId(item?.id ?? null);
+  }
   // Kept tiles can outlive a style change, so each remembers the style it was made in.
   const styles = new WeakMap<Recipe, StyleId>();
   let nextId = 1;
@@ -66,7 +73,7 @@ export function createVariations(deps: VariationDeps) {
     cancel();
     const { recipe, style, amount, locks } = deps.start();
     const kept = items().filter((item) => item.picked);
-    if (!kept.some((item) => item.id === auditionId())) setAuditionId(null);
+    if (!kept.some((item) => item.id === auditionId())) hold(null);
     setItems(kept);
     let remaining = COUNT - kept.length;
     if (remaining <= 0) return;
@@ -99,17 +106,17 @@ export function createVariations(deps: VariationDeps) {
 
   function audition(id: number | null) {
     if (id === null) {
-      setAuditionId(null);
+      hold(null);
       return;
     }
     if (id === auditionId()) {
-      setAuditionId(null);
+      hold(null);
       deps.stop();
       return;
     }
     const item = items().find((i) => i.id === id);
     if (!item) return;
-    setAuditionId(id);
+    hold(item);
     if (deps.sounding() === null) {
       // The player must hold this sound before the note starts.
       flush();
@@ -128,6 +135,7 @@ export function createVariations(deps: VariationDeps) {
     busy,
     auditionId,
     auditioned,
+    pending: () => pending,
     make,
     audition,
     togglePick(id: number) {
@@ -144,7 +152,7 @@ export function createVariations(deps: VariationDeps) {
     },
     close() {
       cancel();
-      setAuditionId(null);
+      hold(null);
       setItems([]);
     },
     exportChain() {

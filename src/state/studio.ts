@@ -8,6 +8,7 @@ import { peakNormalise } from '../dsp/sources.ts';
 import { fileStem } from '../export/naming.ts';
 import { OCTAVE_SETUP, octaveStem, octaveSummary } from '../export/octaves.ts';
 import type { ExportFile, PackFormat, PackItem } from '../export/pack.ts';
+import { shotStem } from '../export/shot.ts';
 import { stackStem, stackSummary } from '../export/stack.ts';
 import type { TableOptions, TableTarget } from '../export/table.ts';
 import { tableStem, tableSummary } from '../export/table.ts';
@@ -60,9 +61,11 @@ import {
   savePresets,
   serialisePresets,
 } from './presets.ts';
+import { decodeShare, shareUrl } from './share.ts';
 import type { Side } from './sides.ts';
 import {
   activeRecipe,
+  adopt,
   automaticEnd,
   copyStartToEnd,
   sameShot,
@@ -123,6 +126,9 @@ const FX_EFFECTS: readonly FxSettings['effect'][] = [
 const EXPORT_FAILED = "Couldn't make that file. Try again.";
 const EXPORT_CHOICES: readonly ExportChoice[] = ['digitakt2', 'tonverk', 'both', 'custom'];
 const SAVE_FAILED = "Couldn't save in this browser. Export your presets to keep them.";
+const BAD_LINK = "That link doesn't hold a sound.";
+const COPY_FAILED = "Couldn't copy. The link is in the address bar.";
+const TOO_BIG_FOR_LINK = 'This sound is too big for a link. Save it as a preset instead.';
 const NOTICE_MS = 5000;
 const AUTOSAVE_MS = 300;
 
@@ -269,12 +275,6 @@ export function createStudio(storage: KeyValueStore) {
   applyLook(currentLook);
 
   const doc = createMemo(() => timeline().present);
-  const recipe = createMemo(() => doc().recipe);
-  const style = createMemo(() => doc().style);
-  const table = createMemo(() => doc().table);
-  const moving = createMemo(() => isMoving(table()));
-  const stack = createMemo(() => doc().stack);
-  const stacked = createMemo(() => isStacked(stack()));
   const [octaveSet, setOctaveSet] = createSignal(session.octaveSet);
   const octaves = createMemo(() => exportChoice() === 'tonverk' && octaveSet());
   // Kept beside the signal, so that two changes in a row both apply.
@@ -286,11 +286,8 @@ export function createStudio(storage: KeyValueStore) {
   let currentSide: Side = 'start';
   const [chosenSide, setChosenSide] = createSignal<Side>('start');
   // Undo can stop the movement without going through the handlers below.
-  const side = createMemo<Side>(() => (moving() ? chosenSide() : 'start'));
+  const side = createMemo<Side>(() => (isMoving(doc().table) ? chosenSide() : 'start'));
   const sideIn = (d: Doc): Side => (isMoving(d.table) ? currentSide : 'start');
-  const active = createMemo(() =>
-    side() === 'end' ? endSound(recipe(), style(), table()) : recipe(),
-  );
 
   function chooseSide(next: Side) {
     currentSide = next;
@@ -331,6 +328,18 @@ export function createStudio(storage: KeyValueStore) {
       }),
   });
 
+  // The sound that is shown, played and exported; `doc` is what history holds.
+  const current = createMemo(() => adopt(doc(), side(), variations.auditioned()));
+  const recipe = createMemo(() => current().recipe);
+  const style = createMemo(() => current().style);
+  const table = createMemo(() => current().table);
+  const moving = createMemo(() => isMoving(table()));
+  const stack = createMemo(() => current().stack);
+  const stacked = createMemo(() => isStacked(stack()));
+  const active = createMemo(() =>
+    side() === 'end' ? endSound(recipe(), style(), table()) : recipe(),
+  );
+
   const exporter = createExporting(() => showNotice(EXPORT_FAILED));
   const shot = createMemo(() => doc().shot);
   const hits = createHits({
@@ -363,7 +372,6 @@ export function createStudio(storage: KeyValueStore) {
     stack,
     moving,
     stacked,
-    auditioned: variations.auditioned,
   });
 
   const movement = createMovement({
@@ -372,7 +380,6 @@ export function createStudio(storage: KeyValueStore) {
     style,
     table,
     moving,
-    auditioned: variations.auditioned,
     smooth: (options) => {
       const choice = exportChoice();
       if (choice === 'digitakt2') return false;
@@ -383,20 +390,18 @@ export function createStudio(storage: KeyValueStore) {
     tableOptions: session.tableOptions,
   });
 
-  const heard = createMemo(() => variations.auditioned() ?? active());
-  const tone = createMemo(() => toneOf(heard()));
-  const activeTone = createMemo(() => toneOf(active()));
-  const loop = createMemo(() => renderLoop(heard(), 48000, undefined, tone().spectrum));
+  const tone = createMemo(() => toneOf(active()));
+  const loop = createMemo(() => renderLoop(active(), 48000, undefined, tone().spectrum));
   const scopeFrame = createMemo(() => {
     const fromTable = movement.frame();
     if (fromTable) return fromTable;
-    const current = tone();
+    const shown = tone();
     return {
-      wave: peakNormalise(synthesise(current.spectrum, 512)),
-      harmonics: bars(current, 48),
+      wave: peakNormalise(synthesise(shown.spectrum, 512)),
+      harmonics: bars(shown, 48),
     };
   });
-  const harmonicLevels = createMemo(() => bars(activeTone(), 32));
+  const harmonicLevels = createMemo(() => bars(tone(), 32));
   const sound = createMemo<Sound>(() => ({
     recipe: recipe(),
     style: style(),
@@ -475,14 +480,35 @@ export function createStudio(storage: KeyValueStore) {
     return stored;
   }
 
-  // Every change to the sound leaves the audition.
-  function update(change: (h: history.History<Doc>) => history.History<Doc>) {
-    variations.audition(null);
-    setTimeline(change);
+  // An edit starts from the sound on show, so the first one adopts an auditioned variation as part
+  // of its own step. One that changes nothing leaves the audition alone.
+  function write(
+    step: (h: history.History<Doc>, next: Doc) => history.History<Doc>,
+    change: (from: Doc) => Doc,
+  ) {
+    const chosen = variations.pending();
+    let idle = false;
+    setTimeline((h) => {
+      const from = adopt(h.present, sideIn(h.present), chosen);
+      const next = change(from);
+      idle = chosen !== null && next === from;
+      return idle ? h : step(h, next);
+    });
+    if (!idle) variations.audition(null);
   }
 
   function edit(change: (present: Doc) => Doc) {
-    update((h) => history.commit(h, change(h.present)));
+    write(history.commit, change);
+  }
+
+  function previewDoc(change: (present: Doc) => Doc) {
+    write(history.preview, change);
+  }
+
+  // While auditioning, undo and redo only end the audition.
+  function travel(move: (h: history.History<Doc>) => history.History<Doc>) {
+    if (variations.pending()) variations.audition(null);
+    else setTimeline(move);
   }
 
   function tweak(current: Recipe, patch: Partial<Recipe>): Recipe {
@@ -498,7 +524,7 @@ export function createStudio(storage: KeyValueStore) {
   }
 
   function preview(make: (current: Recipe) => Recipe) {
-    update((h) => history.preview(h, onActive(h.present, make)));
+    previewDoc((d) => onActive(d, make));
   }
 
   function change(make: (current: Recipe) => Recipe) {
@@ -529,7 +555,7 @@ export function createStudio(storage: KeyValueStore) {
 
   function previewStack(patch: Partial<Stack>) {
     followStack(patch);
-    update((h) => history.preview(h, writeStack(h.present, patch)));
+    previewDoc((d) => writeStack(d, patch));
   }
 
   function packFormat(): PackFormat {
@@ -584,7 +610,7 @@ export function createStudio(storage: KeyValueStore) {
   }
 
   createEffect(
-    () => ({ loop: loop(), midi: heard().midi }),
+    () => ({ loop: loop(), midi: active().midi }),
     (next) => player.setLoop(next.loop.samples, next.loop.plan.cycles, next.midi),
   );
 
@@ -632,6 +658,7 @@ export function createStudio(storage: KeyValueStore) {
 
   return {
     doc,
+    current,
     loop,
     scopeFrame,
     canUndo,
@@ -642,14 +669,14 @@ export function createStudio(storage: KeyValueStore) {
     customFormat,
     stem,
     suggestedName(): string {
-      return mode() === 'hits' ? hitName(stem()) : defaultPresetName(doc().recipe);
+      return mode() === 'hits' ? hitName(stem()) : defaultPresetName(current().recipe);
     },
     randomAmount,
     mode,
     setMode: changeMode,
     shot,
     previewShot(patch: Partial<Shot>) {
-      update((h) => history.preview(h, writeShot(h.present, patch)));
+      previewDoc((d) => writeShot(d, patch));
     },
     setShot(patch: Partial<Shot>) {
       editShot((d) => writeShot(d, patch));
@@ -688,7 +715,7 @@ export function createStudio(storage: KeyValueStore) {
     },
     ownPoints: () => firstCycle(active()),
     ownCount: () => cycleCount(active()),
-    heard,
+    heard: active,
     harmonicLevels,
     variations,
     volume,
@@ -723,15 +750,16 @@ export function createStudio(storage: KeyValueStore) {
     },
     moving,
     previewMotion(value: number) {
+      previewDoc((d) => writeTable(d, { motion: value }));
+      // After the write, so that an audition of the end sound is adopted as the end sound.
       followMotion(value);
-      update((h) => history.preview(h, writeTable(h.present, { motion: value })));
     },
     previewCurve(value: number) {
-      update((h) => history.preview(h, writeTable(h.present, { curve: value })));
+      previewDoc((d) => writeTable(d, { curve: value }));
     },
     setTable(patch: Partial<Table>) {
-      followMotion(patch.motion);
       edit((d) => writeTable(d, patch));
+      followMotion(patch.motion);
     },
     swapEnds() {
       edit(swapEnds);
@@ -872,7 +900,7 @@ export function createStudio(storage: KeyValueStore) {
     setMidi(value: number) {
       const midi = Math.min(MIDI_MAX, Math.max(MIDI_MIN, Math.round(value)));
       const note = sounding();
-      if (note !== null) play(midi + (note - heard().midi));
+      if (note !== null) play(midi + (note - active().midi));
       edit((d) => writeMidi(d, midi));
     },
     randomiseNow() {
@@ -883,35 +911,43 @@ export function createStudio(storage: KeyValueStore) {
       );
     },
     undo() {
-      update((h) => history.undo(h));
+      travel(history.undo);
     },
     redo() {
-      update((h) => history.redo(h));
+      travel(history.redo);
     },
     savePreset(name: string, tags: readonly string[]) {
       const trimmed = name.trim().slice(0, 60);
       if (!trimmed) return;
       const createdAt = Date.now();
+      const chosen = variations.pending();
+      const saved = adopt(doc(), sideIn(doc()), chosen);
       const preset: UserPreset = {
         id: `${createdAt.toString(36)}-${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36)}`,
         name: trimmed,
         tags,
         favourite: false,
         createdAt,
-        style: doc().style,
-        recipe: doc().recipe,
-        locks: doc().locks,
-        table: doc().table,
-        stack: doc().stack,
-        shot: currentMode === 'hits' ? doc().shot : null,
+        style: saved.style,
+        recipe: saved.recipe,
+        locks: saved.locks,
+        table: saved.table,
+        stack: saved.stack,
+        shot: currentMode === 'hits' ? saved.shot : null,
       };
       // A failed write keeps its own notice rather than claiming success.
       if (storePresets([preset, ...presets()])) showNotice(`Saved "${trimmed}".`);
-      setTimeline((h) => history.amend(h, { ...h.present, presetName: trimmed }));
+      setTimeline((h) => {
+        const next = { ...adopt(h.present, sideIn(h.present), chosen), presetName: trimmed };
+        // Adopting a variation is a change to the sound, so it gets its own undo step.
+        return chosen ? history.commit(h, next) : history.amend(h, next);
+      });
+      variations.audition(null);
     },
     loadUserPreset(id: string) {
       const preset = presets().find((p) => p.id === id);
       if (!preset) return;
+      variations.audition(null);
       const { recipe: loaded, style, name, locks, table: saved, stack: savedStack, shot } = preset;
       if (shot) {
         changeMode('hits');
@@ -936,9 +972,72 @@ export function createStudio(storage: KeyValueStore) {
         shot: d.shot,
       }));
     },
+    /** Opens the sound in the address, if there is one, as one step and without playing it. */
+    openLink() {
+      const { hash, pathname, search } = window.location;
+      if (!hash.startsWith('#s=')) return;
+      window.history.replaceState(window.history.state, '', pathname + search);
+      const link = decodeShare(hash.slice(3));
+      if (!link) {
+        showNotice(BAD_LINK);
+        return;
+      }
+      variations.audition(null);
+      const { shot, name } = link;
+      if (shot) {
+        changeMode('hits');
+        edit((d) => ({
+          ...d,
+          recipe: shot.body === 'sound' ? link.recipe : d.recipe,
+          shot,
+          presetName: name ?? null,
+        }));
+      } else {
+        if (currentMode === 'hits') changeMode('instant');
+        chooseSide('start');
+        edit((d) => ({
+          ...d,
+          recipe: link.recipe,
+          style: link.style,
+          presetName: name ?? null,
+          table: link.table,
+          stack: link.stack,
+        }));
+      }
+      const fallback = shot ? hitName(shotStem(shot, link.recipe)) : defaultPresetName(link.recipe);
+      showNotice(`Opened "${name ?? fallback}".`);
+    },
+    copyLink() {
+      const { presetName, style, recipe, table, stack, shot } = current();
+      const url = shareUrl(
+        {
+          ...(presetName ? { name: presetName } : {}),
+          style,
+          recipe,
+          table,
+          stack,
+          ...(currentMode === 'hits' ? { shot } : {}),
+        },
+        window.location.href,
+      );
+      if (url === null) {
+        showNotice(TOO_BIG_FOR_LINK);
+        return;
+      }
+      const failed = () => {
+        window.history.replaceState(window.history.state, '', url);
+        showNotice(COPY_FAILED);
+      };
+      if (!navigator.clipboard?.writeText) {
+        failed();
+        return;
+      }
+      navigator.clipboard.writeText(url).then(() => showNotice('Link copied.'), failed);
+    },
     loadFactoryPreset(index: number) {
       const preset = FACTORY_PRESETS[index];
       if (!preset) return;
+      variations.audition(null);
       if (currentMode === 'hits') changeMode('instant');
       chooseSide('start');
       edit((d) => ({
