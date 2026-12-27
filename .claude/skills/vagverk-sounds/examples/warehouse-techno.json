@@ -1,0 +1,49 @@
+{
+  "name": "Warehouse techno",
+  "target": "both",
+  "seed": 132,
+  "sounds": [
+    {
+      "name": "Floor",
+      "count": 4,
+      "style": "sub",
+      "octave": 2,
+      "macros": { "body": 0.8 },
+      "distinct": 0
+    },
+    {
+      "name": "Dark stab",
+      "count": 6,
+      "style": "stab",
+      "octave": 3,
+      "amount": "wild",
+      "macros": { "bright": [0.15, 0.3] },
+      "keep": { "brightness": [0, 0.5] }
+    },
+    {
+      "name": "Rolling bass",
+      "count": 4,
+      "style": "acid",
+      "motion": [0.6, 0.8],
+      "thick": 0.25,
+      "seconds": 4,
+      "sweeps": 4,
+      "macros": { "bright": 0.35 }
+    },
+    { "name": "Iron", "count": 4, "style": "industrial", "macros": { "dirt": [0.3, 0.6] } },
+    {
+      "name": "Kick",
+      "hits": "kick",
+      "count": 4,
+      "params": { "drive": [0.35, 0.7], "decay": [0.35, 0.6] }
+    },
+    {
+      "name": "Hats",
+      "hits": "hat",
+      "count": 8,
+      "params": { "decay": [0.08, 0.35] },
+      "chain": true
+    },
+    { "name": "Perc", "hits": "perc", "count": 4, "amount": "wild" }
+  ]
+}

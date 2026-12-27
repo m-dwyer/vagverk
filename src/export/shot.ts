@@ -32,7 +32,7 @@ export function shotSetup(target: TargetId): string[] {
   return target === 'custom' ? [] : [...SHOT_SETUP[target]];
 }
 
-function chainSetup(target: 'digitakt2' | 'tonverk', count: number): string[] {
+export function chainSetup(target: 'digitakt2' | 'tonverk', count: number): string[] {
   if (target === 'tonverk') {
     return [SHOT_SETUP.tonverk[0]!, `The file holds ${count} equal slices, one hit in each.`];
   }

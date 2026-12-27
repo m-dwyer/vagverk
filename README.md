@@ -28,6 +28,8 @@ Then open the address it prints, usually `http://localhost:5173`.
 
 **Randomise** gives you a new idea each time. **Make 12 variations** gives you a grid to listen through: keep the ones you like and export them together.
 
+**Copy link** copies a link that opens the sound in the app. The sound is in the link itself and nothing is uploaded.
+
 There are three pages:
 
 - **Instant**: the quick controls above.
@@ -88,6 +90,55 @@ For example `C3-m36_saw-fold_sc_7F3A.wav`:
 
 Files that hold several notes or sounds are named differently: octave sets start with the note letter only (`C_saw-fold_oct_7F3A`), and mixed chains and kits have `mix` or `kit` in place of the wave (`C3-m36_mix_ch8_7F3A`, `kit_ch8_7F3A`).
 
+## Make many sounds at once
+
+`mise run sounds` makes a folder of sounds from the command line. For example, eight stabs in A:
+
+```sh
+mise run sounds -- make --style stab --count 8 --key A --out sounds/stabs
+```
+
+For more than one kind of sound, write a set file. Save this as `sounds/night.json`:
+
+```json
+{
+  "name": "Night shift",
+  "key": "F",
+  "sounds": [
+    { "name": "Stab", "count": 8, "style": "stab" },
+    { "name": "Drone", "count": 4, "style": "drone", "motion": 0.8 },
+    { "name": "Kit", "hits": "kit" }
+  ]
+}
+```
+
+Then make it:
+
+```sh
+mise run sounds -- make sounds/night.json --out sounds/night
+```
+
+The output folder holds:
+
+- WAVs for each device (both, unless you set a `target`)
+- a `README.md` with listening links
+- `sounds.json`, which describes each sound
+- `vagverk-presets.json`, which you can import in Presets
+
+`mise run sounds -- describe` lists everything a set can use.
+
+`mise run sounds -- check sounds/night` reads the WAVs back and tests them.
+
+The same set always gives the same files.
+
+### With an AI agent
+
+Open the repo in an agent such as Claude Code and describe the sounds in words. The skill in `.claude/skills/vagverk-sounds` tells the agent how to make them. For example:
+
+> Make me some dark stabs in F and a drum kit for the Digitakt II.
+
+The agent can measure the sounds but cannot hear them, so listen before you use them.
+
 ## Shortcuts
 
 | Key                       | Action                            |
@@ -119,6 +170,7 @@ The formats follow the Digitakt II (OS 1.17) and Tonverk (OS 1.5.2) manuals, but
 
 - `mise run check`: lint, types and tests
 - `mise run build`: production build in `dist/`
+- `mise run sounds`: make many sounds from the command line (`cli/` and `src/batch/`)
 - `mise run hardware-test`: the hardware test files
 - `mise run e2e`: browser tests, after `mise run e2e-setup` once
 

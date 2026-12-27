@@ -1,0 +1,36 @@
+{
+  "name": "Tonverk wavetables",
+  "target": "tonverk",
+  "seed": 3,
+  "sounds": [
+    {
+      "name": "Slow drone",
+      "count": 4,
+      "style": "drone",
+      "amount": "wild",
+      "motion": [0.8, 1],
+      "waves": 64,
+      "path": "return",
+      "morph": "blend"
+    },
+    {
+      "name": "Talking",
+      "count": 3,
+      "style": "vocal",
+      "source": "vowel",
+      "motion": [0.7, 1],
+      "waves": 64,
+      "params": { "formant": [0.6, 0.9] }
+    },
+    {
+      "name": "Glass",
+      "count": 3,
+      "style": "metallic",
+      "octave": 3,
+      "motion": [0.5, 0.9],
+      "waves": 32,
+      "params": { "stretch": [0.4, 0.7], "fold": 0 }
+    },
+    { "name": "Folding FM", "formula": "sin(2pi*x + 5m * sin(4pi*x))", "motion": 1, "waves": 64 }
+  ]
+}

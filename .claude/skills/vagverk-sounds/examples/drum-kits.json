@@ -1,0 +1,22 @@
+{
+  "name": "Drum kits",
+  "target": "both",
+  "seed": 11,
+  "sounds": [
+    { "name": "Clean kit", "hits": "kit", "amount": "nudge", "params": { "drive": 0, "crush": 0 } },
+    {
+      "name": "Dirty kit",
+      "hits": "kit",
+      "count": 2,
+      "params": { "drive": [0.5, 0.8], "crush": [0.2, 0.5] }
+    },
+    { "name": "Tonal kick", "hits": "kick", "count": 4, "body": "sound", "preset": "Warm Sub" },
+    {
+      "name": "Hat roll",
+      "hits": "hat",
+      "count": 8,
+      "params": { "decay": [0.05, 0.3], "tone": [0.4, 0.9] },
+      "chain": true
+    }
+  ]
+}

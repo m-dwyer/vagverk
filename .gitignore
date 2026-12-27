@@ -1,6 +1,7 @@
 node_modules
 dist
 hardware-test
+/sounds
 .DS_Store
 *.local
 .vite

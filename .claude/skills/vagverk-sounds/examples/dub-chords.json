@@ -1,0 +1,31 @@
+{
+  "name": "Dub chords",
+  "target": "both",
+  "seed": 7,
+  "key": "A",
+  "sounds": [
+    { "name": "Echo stab", "count": 4, "preset": "Dub Chord", "amount": "nudge", "seconds": 2 },
+    {
+      "name": "Soft seventh",
+      "count": 4,
+      "style": "stab",
+      "source": ["organ", "saw"],
+      "chord": ["min7", "min9"],
+      "thick": [0.35, 0.55],
+      "width": 0.9,
+      "seconds": 4,
+      "fit": "space",
+      "macros": { "bright": [0.25, 0.4] }
+    },
+    {
+      "name": "Long pad",
+      "count": 3,
+      "preset": "Choir Pad",
+      "chord": ["min9", "sus4", "min7"],
+      "motion": [0.4, 0.6],
+      "wander": 0.3,
+      "seconds": 8
+    },
+    { "name": "Under", "count": 2, "style": "sub", "octave": 2, "distinct": 0 }
+  ]
+}

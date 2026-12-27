@@ -3,10 +3,13 @@
 Browser-only app: SolidJS 2, Vite 8, Pixi.js 8, TypeScript 7 (strict). It makes single-cycle
 waveforms and exports WAV files for the Elektron Digitakt II and Tonverk.
 
+To make sounds from a description, follow `.claude/skills/vagverk-sounds/SKILL.md`.
+
 ## Commands
 
 - `mise install`, then `mise run setup`: install tools and dependencies
 - `mise run dev`: dev server
+- `mise run sounds -- <command>`: make and check sets of sounds from the command line
 - `mise run build`: production build
 - `mise run test`: Vitest
 - `mise run lint`: Biome check (`pnpm format` to write fixes)
@@ -31,6 +34,8 @@ Tests run in parallel by file, so split slow sweeps into separate files rather t
 - `src/audio`: player
 - `src/viz`: Pixi scope
 - `src/ui`: components
+- `src/batch`: sets of sounds: parsing, making, measuring
+- `cli`: the command-line tool
 - `tests/fixtures/step1.json` is a frozen reference of the first version's output; never regenerate
   it to make a test pass
 
