@@ -1,4 +1,4 @@
-import { createContext, createEffect, createMemo, createSignal } from 'solid-js';
+import { createContext, createEffect, createMemo, createSignal, flush } from 'solid-js';
 import type { FxSettings } from '../audio/fx.ts';
 import { createPlayer } from '../audio/player.ts';
 import { synthesise } from '../dsp/fft.ts';
@@ -34,6 +34,8 @@ import {
   parseLocks,
   parseRecipe,
 } from '../model/recipe.ts';
+import type { Shot, ShotKind } from '../model/shot.ts';
+import { FACTORY_SHOTS, makeShot, parseShot, randomShot, SHOT_DEFAULTS } from '../model/shot.ts';
 import type { Stack } from '../model/stack.ts';
 import { isStacked, makeStack, NO_STACK, parseStack } from '../model/stack.ts';
 import type { StyleId } from '../model/styles.ts';
@@ -44,10 +46,13 @@ import type { Look } from '../ui/look.ts';
 import { applyLook, LOOK_KEY, parseLook } from '../ui/look.ts';
 import { createExporting } from './exporting.ts';
 import * as history from './history.ts';
+import { createHits, hitName, shotOfKind } from './hits.ts';
 import type { Scan } from './movement.ts';
 import { createMovement, parseScan, parseTableOptions } from './movement.ts';
+import { bakedRecipe, cycleCount, firstCycle, startedOwn } from './own.ts';
 import type { KeyValueStore, UserPreset } from './presets.ts';
 import {
+  defaultPresetName,
   loadPresets,
   mergePresets,
   parsePresets,
@@ -60,9 +65,11 @@ import {
   activeRecipe,
   automaticEnd,
   copyStartToEnd,
+  sameShot,
   swapEnds,
   writeActive,
   writeMidi,
+  writeShot,
   writeStack,
   writeTable,
 } from './sides.ts';
@@ -76,10 +83,11 @@ export interface Doc {
   readonly locks: readonly LockId[];
   readonly table: Table;
   readonly stack: Stack;
+  readonly shot: Shot;
 }
 
 export type ExportChoice = 'digitakt2' | 'tonverk' | 'both' | 'custom';
-export type Mode = 'instant' | 'deep';
+export type Mode = 'instant' | 'deep' | 'hits';
 
 interface Session {
   doc: Doc;
@@ -153,6 +161,7 @@ function restoreSession(storage: KeyValueStore): Session {
       locks?: unknown;
       table?: unknown;
       stack?: unknown;
+      shot?: unknown;
     };
     octaveSet?: unknown;
     fx?: unknown;
@@ -172,6 +181,7 @@ function restoreSession(storage: KeyValueStore): Session {
   const style = STYLE_IDS.find((id) => id === saved.doc?.style) ?? 'acid';
   const name = saved.doc?.presetName;
   const locks = parseLocks(saved.doc?.locks);
+  const shot = parseShot(saved.doc?.shot) ?? makeShot({ ...SHOT_DEFAULTS.kick, kind: 'kick' });
   return {
     doc: recipe
       ? {
@@ -181,6 +191,7 @@ function restoreSession(storage: KeyValueStore): Session {
           locks,
           table: parseTable(saved.doc?.table),
           stack: parseStack(saved.doc?.stack),
+          shot,
         }
       : {
           recipe: styleStart('acid', 36),
@@ -189,12 +200,13 @@ function restoreSession(storage: KeyValueStore): Session {
           locks,
           table: NO_TABLE,
           stack: NO_STACK,
+          shot,
         },
     octaveSet: saved.octaveSet === true,
     fx: parseFx(saved.fx),
     scan: parseScan(saved.scan),
     tableOptions: parseTableOptions(saved.tableOptions),
-    mode: saved.mode === 'deep' ? 'deep' : 'instant',
+    mode: saved.mode === 'deep' || saved.mode === 'hits' ? saved.mode : 'instant',
     exportChoice: EXPORT_CHOICES.find((c) => c === saved.exportChoice) ?? 'digitakt2',
     customFormat: parseFormat(saved.customFormat),
     volume:
@@ -240,7 +252,9 @@ export function createStudio(storage: KeyValueStore) {
   const [exportChoice, setExportChoice] = createSignal<ExportChoice>(session.exportChoice);
   const [customFormat, setCustomFormat] = createSignal<ExportFormat>(session.customFormat);
   const [randomAmount, setRandomAmount] = createSignal<RandomAmount>('mutate');
-  const [mode, setMode] = createSignal<Mode>(session.mode);
+  const [mode, setModeValue] = createSignal<Mode>(session.mode);
+  // Kept beside the signal, so that a note right after a mode change plays the right thing.
+  let currentMode = session.mode;
   const [volume, setVolume] = createSignal(session.volume);
   const [notice, setNotice] = createSignal<{ id: number; text: string } | null>(null);
   const [deleted, setDeleted] = createSignal<{
@@ -318,6 +332,18 @@ export function createStudio(storage: KeyValueStore) {
   });
 
   const exporter = createExporting(() => showNotice(EXPORT_FAILED));
+  const shot = createMemo(() => doc().shot);
+  const hits = createHits({
+    player,
+    active: () => mode() === 'hits',
+    shot,
+    recipe,
+    amount: randomAmount,
+    exportChoice,
+    customFormat,
+    use: (chosen) => editShot((d) => writeShot(d, chosen)),
+    run: (job) => exporter.run(job),
+  });
   function runPack(items: readonly PackItem[], label: string, presetsJson: string) {
     exporter.run({
       kind: 'pack',
@@ -379,6 +405,7 @@ export function createStudio(storage: KeyValueStore) {
   }));
   // 'both' is named after its Digitakt II file.
   const stem = createMemo(() => {
+    if (mode() === 'hits') return hits.stem();
     if (stacked()) return stackStem(sound());
     if (!moving()) return fileStem(recipe());
     const choice = exportChoice();
@@ -386,10 +413,12 @@ export function createStudio(storage: KeyValueStore) {
     return tableStem(sound(), target, movement.tableOptions());
   });
   const fileName = createMemo(() => {
+    if (mode() === 'hits') return hits.fileName();
     if (octaves()) return `${octaveStem(sound())}.zip`;
     return exportChoice() === 'both' ? `vagverk_${stem()}.zip` : `${stem()}.wav`;
   });
   const exportSummaries = createMemo((): { label: string; text: string }[] => {
+    if (mode() === 'hits') return hits.summaries();
     const choice = exportChoice();
     const targets: readonly TableTarget[] = choice === 'both' ? ['digitakt2', 'tonverk'] : [choice];
     return targets.map((target) => {
@@ -409,6 +438,7 @@ export function createStudio(storage: KeyValueStore) {
   });
   const exportLabel = createMemo(() => {
     if (exporter.exporting()) return 'Exporting…';
+    if (mode() === 'hits') return 'Export hit';
     const choice = exportChoice();
     if (choice === 'both') return 'Export both as ZIP';
     if (octaves()) return 'Export octave set';
@@ -512,13 +542,45 @@ export function createStudio(storage: KeyValueStore) {
   }
 
   function play(midi: number) {
-    player.noteOn(midi);
+    if (currentMode === 'hits') hits.play(midi);
+    else player.noteOn(midi);
     setSounding(midi);
   }
 
+  // A hit plays itself out; letting go of the key only puts its light out.
   function stop() {
-    player.noteOff();
+    if (currentMode !== 'hits') player.noteOff();
     setSounding(null);
+  }
+
+  function changeMode(next: Mode) {
+    if (next === currentMode) return;
+    if (next === 'hits') {
+      variations.audition(null);
+      stop();
+    } else if (currentMode === 'hits') {
+      hits.stop();
+      setSounding(null);
+    }
+    currentMode = next;
+    setModeValue(next);
+  }
+
+  function playShot() {
+    flush();
+    hits.play();
+  }
+
+  // Every edit to the hit is heard once.
+  function editShot(change: (present: Doc) => Doc) {
+    let changed = false;
+    edit((d) => {
+      const next = change(d);
+      changed = next !== d;
+      return next;
+    });
+    flush();
+    if (changed) hits.play();
   }
 
   createEffect(
@@ -579,9 +641,53 @@ export function createStudio(storage: KeyValueStore) {
     exportChoice,
     customFormat,
     stem,
+    suggestedName(): string {
+      return mode() === 'hits' ? hitName(stem()) : defaultPresetName(doc().recipe);
+    },
     randomAmount,
     mode,
-    setMode,
+    setMode: changeMode,
+    shot,
+    previewShot(patch: Partial<Shot>) {
+      update((h) => history.preview(h, writeShot(h.present, patch)));
+    },
+    setShot(patch: Partial<Shot>) {
+      editShot((d) => writeShot(d, patch));
+    },
+    setShotKind(kind: ShotKind) {
+      editShot((d) => writeShot(d, shotOfKind(d.shot, kind)));
+    },
+    randomiseShot() {
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+      const amount = randomAmount();
+      editShot((d) => writeShot(d, randomShot(d.shot, seed, amount)));
+    },
+    playShot,
+    shotPeaks: hits.peaks,
+    shotSeconds: hits.seconds,
+    loadFactoryShot(index: number) {
+      const preset = FACTORY_SHOTS[index];
+      if (!preset) return;
+      edit((d) => writeShot(d, preset.shot));
+      playShot();
+    },
+    kit: hits.kit,
+    setOwn(cycles: string) {
+      change((r) =>
+        r.source === 'own' && r.own === cycles ? r : tweak(r, { source: 'own', own: cycles }),
+      );
+    },
+    previewOwn(cycles: string) {
+      preview((r) => tweak(r, { source: 'own', own: cycles }));
+    },
+    startOwn() {
+      change(startedOwn);
+    },
+    bakeSound() {
+      change((r) => bakedRecipe(r, toneOf(r)));
+    },
+    ownPoints: () => firstCycle(active()),
+    ownCount: () => cycleCount(active()),
     heard,
     harmonicLevels,
     variations,
@@ -677,6 +783,7 @@ export function createStudio(storage: KeyValueStore) {
     setTableOptions: movement.setTableOptions,
     exportSummaries,
     setupFor(target: 'digitakt2' | 'tonverk'): readonly string[] {
+      if (mode() === 'hits') return hits.setup(target);
       if (target === 'tonverk' && octaves()) return OCTAVE_SETUP;
       if (stacked()) return loopSetup(target);
       return moving() ? tableSetup(target, table().waves) : TARGETS[target].setup;
@@ -752,7 +859,15 @@ export function createStudio(storage: KeyValueStore) {
       change((r) => (r.pins.every((pin) => pin === null) ? r : tweak(r, { pins: NO_PINS })));
     },
     endGesture() {
-      setTimeline((h) => history.endGesture(h));
+      let changed = false;
+      setTimeline((h) => {
+        const base = h.gestureBase;
+        changed = base !== null && !sameShot(base.shot, h.present.shot);
+        return history.endGesture(h);
+      });
+      if (currentMode !== 'hits') return;
+      flush();
+      if (changed) hits.play();
     },
     setMidi(value: number) {
       const midi = Math.min(MIDI_MAX, Math.max(MIDI_MIN, Math.round(value)));
@@ -788,6 +903,7 @@ export function createStudio(storage: KeyValueStore) {
         locks: doc().locks,
         table: doc().table,
         stack: doc().stack,
+        shot: currentMode === 'hits' ? doc().shot : null,
       };
       // A failed write keeps its own notice rather than claiming success.
       if (storePresets([preset, ...presets()])) showNotice(`Saved "${trimmed}".`);
@@ -796,20 +912,34 @@ export function createStudio(storage: KeyValueStore) {
     loadUserPreset(id: string) {
       const preset = presets().find((p) => p.id === id);
       if (!preset) return;
-      const { recipe: loaded, style, name, locks, table: saved, stack: savedStack } = preset;
+      const { recipe: loaded, style, name, locks, table: saved, stack: savedStack, shot } = preset;
+      if (shot) {
+        changeMode('hits');
+        edit((d) => ({
+          ...d,
+          recipe: shot.body === 'sound' ? loaded : d.recipe,
+          shot,
+          presetName: name,
+        }));
+        playShot();
+        return;
+      }
+      if (currentMode === 'hits') changeMode('instant');
       chooseSide('start');
-      edit(() => ({
+      edit((d) => ({
         recipe: loaded,
         style,
         presetName: name,
         locks,
         table: saved,
         stack: savedStack,
+        shot: d.shot,
       }));
     },
     loadFactoryPreset(index: number) {
       const preset = FACTORY_PRESETS[index];
       if (!preset) return;
+      if (currentMode === 'hits') changeMode('instant');
       chooseSide('start');
       edit((d) => ({
         ...d,
@@ -863,10 +993,15 @@ export function createStudio(storage: KeyValueStore) {
         recipe: p.recipe,
         name: p.name,
         sound: { recipe: p.recipe, style: p.style, table: p.table, stack: p.stack },
+        ...(p.shot ? { shot: p.shot } : {}),
       }));
       runPack(items, 'presets', serialisePresets(list));
     },
     exportNow() {
+      if (mode() === 'hits') {
+        hits.exportNow();
+        return;
+      }
       if (octaves()) {
         exporter.run({ kind: 'octaves', sound: sound() });
         return;

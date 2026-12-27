@@ -49,7 +49,8 @@ function combine(layer: Layer, x: number, y: number): number {
 }
 
 function baseInput(recipe: Recipe, q: Params): SourceInput {
-  return { colour: q.colour, ratio: q.ratio, hz: midiToHz(recipe.midi), seed: recipe.seed };
+  const { midi, seed, own } = recipe;
+  return { colour: q.colour, ratio: q.ratio, hz: midiToHz(midi), seed, own };
 }
 
 function layerInput(recipe: Recipe, layer: Layer, index: number): SourceInput {
@@ -58,6 +59,7 @@ function layerInput(recipe: Recipe, layer: Layer, index: number): SourceInput {
     ratio: layer.ratio,
     hz: midiToHz(recipe.midi) * layer.multiple,
     seed: mixSeed(recipe.seed, 50 + index),
+    own: recipe.own,
   };
 }
 

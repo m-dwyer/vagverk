@@ -1,10 +1,13 @@
 import type { Recipe } from '../model/recipe.ts';
+import type { Shot } from '../model/shot.ts';
 import { isStacked, NO_STACK } from '../model/stack.ts';
 import type { Sound } from '../model/table.ts';
 import { isMoving } from '../model/table.ts';
 import { exportOctaves } from './octaves.ts';
 import type { ExportFile, PackFormat, PackItem } from './pack.ts';
 import { exportBoth, exportPack, exportSingle } from './pack.ts';
+import type { ShotTarget } from './shot.ts';
+import { exportKit, exportKitChain, exportShot } from './shot.ts';
 import { exportStack } from './stack.ts';
 import type { TableOptions, TableTarget } from './table.ts';
 import { exportChain, exportTable } from './table.ts';
@@ -34,6 +37,15 @@ export type ExportJob =
       target: TableTarget | 'both';
       options: TableOptions;
       custom: ExportFormat;
+    }
+  | { kind: 'shot'; shot: Shot; recipe: Recipe; target: ShotTarget; custom: ExportFormat }
+  | {
+      kind: 'kit';
+      shots: readonly Shot[];
+      recipe: Recipe;
+      chain: boolean;
+      target: ShotTarget;
+      custom: ExportFormat;
     };
 
 export interface ExportRequest {
@@ -60,6 +72,15 @@ export function executeJob(job: ExportJob): ExportFile {
       return exportPack(job.items, job.format, job.label, job.presetsJson, job.options);
     case 'chain':
       return exportChain(job.recipes, job.target, job.options, job.custom);
+    case 'shot':
+      return exportShot(job.shot, job.recipe, job.target, job.custom);
+    case 'kit':
+      return (job.chain ? exportKitChain : exportKit)(
+        job.shots,
+        job.recipe,
+        job.target,
+        job.custom,
+      );
   }
 }
 

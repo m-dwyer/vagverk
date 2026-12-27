@@ -1,3 +1,5 @@
+import { decodeCycles } from '../dsp/cycles.ts';
+
 export const SOURCE_KINDS = [
   'sine',
   'triangle',
@@ -11,8 +13,13 @@ export const SOURCE_KINDS = [
   'metal',
   'noise',
   'chip',
+  'own',
 ] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
+/** The built-in sources; `own` needs data, so the interface offers it on its own. */
+export const STANDARD_SOURCES: readonly SourceKind[] = SOURCE_KINDS.filter(
+  (kind) => kind !== 'own',
+);
 
 export const PARAM_IDS = [
   'colour',
@@ -100,6 +107,8 @@ export interface Recipe {
   readonly macros: Macros;
   readonly layers: readonly Layer[];
   readonly pins: Pins;
+  /** The drawn, written or imported cycles that the `own` source plays; see dsp/cycles.ts. */
+  readonly own: string | null;
 }
 
 export interface ParamSpec {
@@ -193,6 +202,7 @@ export function makeRecipe(
     macros?: Partial<Record<MacroId, number>>;
     layers?: readonly Partial<Layer>[];
     pins?: Pins;
+    own?: string | null;
   } = {},
 ): Recipe {
   const macros = Object.fromEntries(
@@ -207,6 +217,7 @@ export function makeRecipe(
     macros,
     layers: (partial.layers ?? []).slice(0, MAX_LAYERS).map((layer) => makeLayer(layer)),
     pins: makePins(partial.pins),
+    own: typeof partial.own === 'string' && decodeCycles(partial.own) ? partial.own : null,
   };
 }
 
@@ -239,6 +250,7 @@ export function parseRecipe(value: unknown): Recipe | null {
     macros: isObject(macros) ? (macros as Partial<Record<MacroId, number>>) : {},
     layers: Array.isArray(value.layers) ? value.layers.filter(isKnownLayer) : [],
     pins: Array.isArray(value.pins) ? (value.pins as Pins) : NO_PINS,
+    own: typeof value.own === 'string' ? value.own : null,
   });
 }
 
@@ -262,7 +274,9 @@ function extraHashParts(recipe: Recipe): string[] {
   const pins = recipe.pins.flatMap((pin, i) =>
     pin === null ? [] : [`P${i + 1}=${pin.toFixed(3)}`],
   );
-  return [...params, ...layers, ...pins];
+  const usesOwn = recipe.source === 'own' || recipe.layers.some((layer) => layer.source === 'own');
+  const own = usesOwn && recipe.own !== null ? [`O${recipe.own}`] : [];
+  return [...params, ...layers, ...pins, ...own];
 }
 
 export function canonicalRecipe(recipe: Recipe): string {

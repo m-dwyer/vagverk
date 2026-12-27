@@ -1,3 +1,4 @@
+import { decodeCycles } from '../dsp/cycles.ts';
 import type { ParamId, Recipe } from './recipe.ts';
 import { canonicalRecipe, hashRecipe, hashText, makeRecipe, parseRecipe } from './recipe.ts';
 import type { Stack } from './stack.ts';
@@ -86,6 +87,11 @@ export function isMoving(table: Table): boolean {
 /** Each of the style's moving params heads for whichever end of its range is farther away. */
 export function autoEnd(recipe: Recipe, style: StyleId): Recipe {
   const params: Record<ParamId, number> = { ...recipe.params };
+  // Several own cycles are already a journey, so the movement just travels through them.
+  if (recipe.source === 'own' && recipe.own !== null && decodeCycles(recipe.own)!.count > 1) {
+    params.colour = params.colour > 0.5 ? 0 : 1;
+    return makeRecipe({ ...recipe, params });
+  }
   for (const [id, [low, high]] of Object.entries(MOVES[style]) as [ParamId, [number, number]][]) {
     // Hard-sync sweeps move high harmonics faster than neighbouring waves can stay in phase, so
     // gliding between them dips. So neither the sync param nor a sync source's colour (its sync

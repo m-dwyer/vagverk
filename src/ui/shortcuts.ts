@@ -44,24 +44,31 @@ export function installShortcuts(studio: Studio, openSave: () => void): () => vo
     if (document.querySelector('dialog[open]') || isTextEntry(e.target)) return;
     if (e.target instanceof HTMLSelectElement) return;
 
+    const hits = studio.mode() === 'hits';
+
     if (key === ' ') {
       if (usesSpace(e.target)) return;
       e.preventDefault();
       if (e.repeat) return;
-      if (studio.sounding() === null) studio.play(studio.doc().recipe.midi);
+      if (hits) studio.playShot();
+      else if (studio.sounding() === null) studio.play(studio.doc().recipe.midi);
       else studio.stop();
     } else if (e.repeat) {
       return;
     } else if (key === 'r') {
-      studio.randomiseNow();
+      if (hits) studio.randomiseShot();
+      else studio.randomiseNow();
     } else if (key === 'v') {
-      studio.variations.make();
+      if (hits) studio.kit.make('more');
+      else studio.variations.make();
+    } else if (key === 'k' && hits) {
+      studio.kit.make('kit');
     } else if (key === 'm') {
-      studio.setMode(studio.mode() === 'deep' ? 'instant' : 'deep');
+      studio.setMode(studio.mode() === 'instant' ? 'deep' : 'instant');
     } else {
       const offset = key.length === 1 ? NOTE_KEYS.indexOf(key) : -1;
       if (offset < 0) return;
-      const { midi } = studio.doc().recipe;
+      const { midi } = hits ? studio.shot() : studio.doc().recipe;
       held = key;
       studio.play(midi - (midi % 12) + offset);
     }

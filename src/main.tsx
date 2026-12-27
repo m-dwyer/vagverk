@@ -6,5 +6,7 @@ import { App } from './App.tsx';
 import './palettes.css';
 import './forms.css';
 import './styles.css';
+import './own-wave.css';
+import './hits.css';
 
 render(() => <App />, document.getElementById('root')!);

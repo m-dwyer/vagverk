@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { renderLoop } from '../../src/dsp/render.ts';
 import { createRng } from '../../src/dsp/rng.ts';
 import type { Recipe, SourceKind } from '../../src/model/recipe.ts';
-import { makeRecipe, PARAM_IDS, PARAM_SPECS, SOURCE_KINDS } from '../../src/model/recipe.ts';
+import { makeRecipe, PARAM_IDS, PARAM_SPECS, STANDARD_SOURCES } from '../../src/model/recipe.ts';
 
 const STEPS = 13;
 const COMBINATIONS = 400;
@@ -20,7 +20,7 @@ export function expectSound(recipe: Recipe, label: string, floor = 0.03): void {
 function combinations(): Recipe[] {
   const rng = createRng(1);
   return Array.from({ length: COMBINATIONS }, (_, i) => {
-    const any = SOURCE_KINDS[Math.floor(rng() * SOURCE_KINDS.length)]!;
+    const any = STANDARD_SOURCES[Math.floor(rng() * STANDARD_SOURCES.length)]!;
     const params = Object.fromEntries(
       PARAM_IDS.flatMap((id) => {
         const { min, max } = PARAM_SPECS[id];

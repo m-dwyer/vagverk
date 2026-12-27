@@ -167,6 +167,7 @@ export function createVariations(deps: VariationDeps) {
         locks: [],
         table: NO_TABLE,
         stack: NO_STACK,
+        shot: null,
       }));
       deps.exportPack(
         chosen.map((item) => ({ recipe: item.recipe })),

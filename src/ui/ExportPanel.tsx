@@ -42,7 +42,10 @@ export function ExportPanel() {
     return choice === 'both' ? ['digitakt2', 'tonverk'] : [choice];
   };
   // Stacked loops and octave sets are not wavetables, so the table options do not apply.
+  // A hit is one mono sample: no table, octave set or loop points.
+  const hits = () => studio.mode() === 'hits';
   const tableChoices = () => {
+    if (hits()) return false;
     const choice = studio.exportChoice();
     if (!studio.moving() || studio.stacked() || choice === 'digitakt2') return false;
     return !(choice === 'tonverk' && studio.octaveSet());
@@ -123,16 +126,18 @@ export function ExportPanel() {
             onChange={(v) => update({ level: v as ExportFormat['level'] })}
           />
         </div>
-        <label class="check" for="custom-loop">
-          <input
-            type="checkbox"
-            id="custom-loop"
-            name="custom-loop"
-            checked={studio.customFormat().loopChunk}
-            onChange={(e) => update({ loopChunk: e.currentTarget.checked })}
-          />
-          Include loop points in the file
-        </label>
+        <Show when={!hits()}>
+          <label class="check" for="custom-loop">
+            <input
+              type="checkbox"
+              id="custom-loop"
+              name="custom-loop"
+              checked={studio.customFormat().loopChunk}
+              onChange={(e) => update({ loopChunk: e.currentTarget.checked })}
+            />
+            Include loop points in the file
+          </label>
+        </Show>
       </Show>
 
       <button
@@ -144,7 +149,7 @@ export function ExportPanel() {
         {studio.exportLabel()}
       </button>
 
-      <Show when={studio.exportChoice() === 'tonverk'}>
+      <Show when={studio.exportChoice() === 'tonverk' && !hits()}>
         <label class="check" for="octave-set">
           <input
             type="checkbox"

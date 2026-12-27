@@ -1,0 +1,98 @@
+/* Your own wave: its button under the grid, and the draw, formula and import panels. */
+
+.source-grid > .source.own-source {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 10px;
+}
+
+.draw-pad,
+.own-overview {
+  display: block;
+  width: 100%;
+  border: var(--panel-edge);
+  border-radius: var(--r);
+  background: var(--screen);
+  color: var(--trace);
+}
+
+.draw-pad {
+  height: 180px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.draw-line,
+.own-overview path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.draw-line {
+  stroke-linejoin: round;
+}
+
+.draw-centre {
+  stroke: var(--screen-text);
+  stroke-opacity: 0.35;
+  vector-effect: non-scaling-stroke;
+}
+
+.own-overview {
+  height: 48px;
+}
+
+.own-selection {
+  fill: currentColor;
+  fill-opacity: 0.18;
+}
+
+.own-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.own-formula {
+  font-family: "Spline Sans Mono Variable", monospace;
+}
+
+.own-error {
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Both classes, to win over the .group reset whichever stylesheet loads first. */
+.group.own-drop {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  border: 1px dashed var(--edge);
+  border-radius: var(--r);
+  text-align: center;
+}
+
+.own-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.own-file:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.own-name {
+  overflow-wrap: anywhere;
+}

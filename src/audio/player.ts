@@ -15,6 +15,8 @@ export interface Player {
   setLong(data: StackData | null): void; // takes priority over the table and the single loop
   loopPhase(): number; // 0..1 position within the long loop, 0 when silent
   setFx(settings: FxSettings): void;
+  playShot(samples: Float64Array): void; // 48 kHz mono, once, leaving held notes alone
+  stopShot(): void;
   noteOn(midi: number): void;
   noteOff(): void;
   setVolume(value: number): void; // 0..1
@@ -68,6 +70,7 @@ const SAMPLE_RATE = 48000;
 const CROSSFADE = 0.025;
 const RELEASE = 0.03;
 const LONG_CROSSFADE = 0.04;
+const SHOT_FADE = 0.003;
 /** Extra time before the worklet stops rendering, so the gain has surely closed. */
 const IDLE_MARGIN = 0.05;
 
@@ -93,6 +96,8 @@ export function createPlayer(): Player {
   let longVoice: LongVoice | null = null;
   let fx: Fx | null = null;
   let fxSettings: FxSettings | null = null;
+  let shot: Pick<Voice, 'source' | 'gain'> | null = null;
+  let shotBuffer: { samples: Float64Array; buffer: AudioBuffer } | null = null;
 
   const masterGain = () => volume * volume * 0.5;
 
@@ -144,6 +149,35 @@ export function createPlayer(): Player {
   function release(old: Pick<Voice, 'source' | 'gain'>, now: number, seconds: number): void {
     ramp(old.gain.gain, 0, now, seconds);
     old.source.stop(now + seconds);
+  }
+
+  function stopShot(): void {
+    if (!ctx || !shot) return;
+    release(shot, ctx.currentTime, SHOT_FADE);
+    shot = null;
+  }
+
+  function playShot(samples: Float64Array): void {
+    if (!supported) return;
+    const context = ensureContext();
+    void context.resume();
+    if (!bus) return;
+    if (shotBuffer?.samples !== samples) {
+      shotBuffer = { samples, buffer: buildBuffer(context, samples) };
+    }
+    stopShot();
+
+    const source = context.createBufferSource();
+    source.buffer = shotBuffer.buffer;
+    const gain = context.createGain();
+    source.connect(gain);
+    gain.connect(bus);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start();
+    shot = { source, gain };
   }
 
   function closeLong(seconds: number): void {
@@ -334,6 +368,8 @@ export function createPlayer(): Player {
       if (held !== null) play(held);
     },
     loopPhase,
+    playShot,
+    stopShot,
     setFx(settings) {
       fxSettings = { ...settings };
       fx?.set(fxSettings);

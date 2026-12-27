@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRecipe } from '../src/model/recipe.ts';
+import { makeShot } from '../src/model/shot.ts';
 import { NO_STACK } from '../src/model/stack.ts';
 import { styleStart } from '../src/model/styles.ts';
 import { autoEnd, makeTable } from '../src/model/table.ts';
@@ -22,6 +23,7 @@ const doc: Doc = {
   locks: [],
   table: makeTable({ motion: 0.5 }),
   stack: NO_STACK,
+  shot: makeShot(),
 };
 const other = makeRecipe({
   ...start,

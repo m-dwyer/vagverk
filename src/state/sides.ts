@@ -1,5 +1,7 @@
 import type { Recipe } from '../model/recipe.ts';
 import { makeRecipe } from '../model/recipe.ts';
+import type { Shot } from '../model/shot.ts';
+import { makeShot, SHOT_PARAMS } from '../model/shot.ts';
 import type { Stack } from '../model/stack.ts';
 import { makeStack } from '../model/stack.ts';
 import type { Table } from '../model/table.ts';
@@ -45,6 +47,22 @@ export function writeStack(doc: Doc, patch: Partial<Stack>): Doc {
   const stack = makeStack({ ...old, ...patch });
   const unchanged = (Object.keys(stack) as (keyof Stack)[]).every((key) => stack[key] === old[key]);
   return unchanged ? doc : { ...doc, stack };
+}
+
+export function sameShot(a: Shot, b: Shot): boolean {
+  return (
+    a === b ||
+    (a.seed === b.seed &&
+      a.kind === b.kind &&
+      a.midi === b.midi &&
+      a.body === b.body &&
+      SHOT_PARAMS.every((id) => a[id] === b[id]))
+  );
+}
+
+export function writeShot(doc: Doc, patch: Partial<Shot>): Doc {
+  const shot = makeShot({ ...doc.shot, ...patch });
+  return sameShot(shot, doc.shot) ? doc : { ...doc, shot };
 }
 
 export function writeMidi(doc: Doc, midi: number): Doc {

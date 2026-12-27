@@ -28,6 +28,10 @@ export function LockButton(props: { label: string; locked: boolean; onToggle: ()
 export function ParamSlider(props: { id: ParamId }) {
   const studio = useContext(StudioContext);
   const value = () => studio.active().params[props.id];
+  const label = () =>
+    props.id === 'colour' && studio.active().source === 'own' && studio.ownCount() > 1
+      ? 'Position'
+      : PARAM_LABELS[props.id];
 
   const readout = () => {
     const recipe = studio.active();
@@ -40,7 +44,7 @@ export function ParamSlider(props: { id: ParamId }) {
 
   return (
     <div class="param param-lockable">
-      <label for={`param-${props.id}`}>{PARAM_LABELS[props.id]}</label>
+      <label for={`param-${props.id}`}>{label()}</label>
       <span class="param-value">{readout()}</span>
       <Range
         class="param-range"
@@ -56,7 +60,7 @@ export function ParamSlider(props: { id: ParamId }) {
         onDblClick={() => studio.resetParam(props.id)}
       />
       <LockButton
-        label={`Lock ${PARAM_LABELS[props.id]}`}
+        label={`Lock ${label()}`}
         locked={studio.isLocked(props.id)}
         onToggle={() => studio.toggleLock(props.id)}
       />

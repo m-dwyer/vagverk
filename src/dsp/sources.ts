@@ -1,6 +1,7 @@
 import type { SourceKind } from '../model/recipe.ts';
+import { CYCLE_POINTS, decodeCycles } from './cycles.ts';
 import type { Spectrum } from './fft.ts';
-import { synthesise } from './fft.ts';
+import { analyse, synthesise } from './fft.ts';
 import { createRng, mixSeed } from './rng.ts';
 
 // Every harmonic lands on an exact bin, so aliasing at this size only shifts levels at the very
@@ -12,6 +13,7 @@ export interface SourceInput {
   ratio: number;
   hz: number;
   seed: number;
+  own?: string | null;
 }
 
 const ORGAN_HARMONICS = [1, 2, 3, 4, 6, 8, 10, 12, 16];
@@ -117,6 +119,33 @@ function chip(c: number, seed: number): Float64Array {
   return sample((p) => steps[Math.floor(p * CHIP_STEPS)]!);
 }
 
+/** One cycle: two copies apart, like the saw. Several: colour runs from the first to the last. */
+function own(c: number, text: string | null): Float64Array {
+  const cycles = text === null ? null : decodeCycles(text);
+  if (!cycles) return sample((p) => Math.sin(TAU * p));
+  const { count, data } = cycles;
+  const upsample = (i: number) => {
+    const cycle = data.subarray(i * CYCLE_POINTS, (i + 1) * CYCLE_POINTS);
+    return synthesise(analyse(cycle, CYCLE_POINTS / 2 - 1), WORK);
+  };
+  if (count === 1) {
+    const wave = upsample(0);
+    const at = (p: number) => {
+      const position = p * WORK;
+      const index = Math.floor(position);
+      const a = wave[index % WORK]!;
+      return a + (wave[(index + 1) % WORK]! - a) * (position - index);
+    };
+    return sample((p) => (at(p) + at(frac(p + 0.45 * c))) / 2);
+  }
+  const position = c * (count - 1);
+  const index = Math.min(count - 2, Math.floor(position));
+  const t = position - index;
+  const from = upsample(index);
+  const to = upsample(index + 1);
+  return from.map((v, n) => (1 - t) * v + t * to[n]!);
+}
+
 function rawSource(kind: SourceKind, input: SourceInput): Float64Array {
   const { colour: c, ratio: r, hz, seed } = input;
   switch (kind) {
@@ -148,6 +177,8 @@ function rawSource(kind: SourceKind, input: SourceInput): Float64Array {
       return noise(c, seed);
     case 'chip':
       return chip(c, seed);
+    case 'own':
+      return own(c, input.own ?? null);
   }
 }
 

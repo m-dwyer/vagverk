@@ -42,6 +42,7 @@ export const SOURCE_LABELS: Record<SourceKind, string> = {
   metal: 'Metal',
   noise: 'Noise',
   chip: 'Chip',
+  own: 'Own',
 };
 
 export const PARAM_LABELS: Record<ParamId, string> = {

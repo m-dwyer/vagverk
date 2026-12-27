@@ -35,6 +35,8 @@ const GHOST_MS = 600;
 const GHOST_GAP_MS = 100;
 const DOT_CYCLES_PER_SECOND = 0.5;
 const SETTLED = 1e-4;
+// Least time between renders when only a playhead or the table position has moved.
+const PLAYHEAD_FRAME_MS = 33;
 
 // Returns true while any point is still short of its target.
 function ease(shown: Float64Array, target: Float64Array, amount: number): boolean {
@@ -68,6 +70,7 @@ export async function createScope(
   });
   // Rendered by hand below, so that idle frames cost nothing.
   app.ticker.remove(app.render, app);
+  app.ticker.maxFPS = 60;
   host.appendChild(app.canvas);
   const observer = new ResizeObserver(() => app.queueResize());
   observer.observe(host);
@@ -79,8 +82,11 @@ export async function createScope(
   const playhead = new Graphics();
   const terrain = createTerrain(initialColours);
   const loop = createLoop(initialColours);
+  // Cached as a texture while settled, so that a moving playhead does not redraw the wave.
+  const still = new Container();
+  still.addChild(bars, ghost, trace);
   const root = new Container();
-  root.addChild(grid, bars, ghost, trace, playhead, terrain.container, loop.container);
+  root.addChild(grid, still, playhead, terrain.container, loop.container);
   app.stage.addChild(root);
 
   let targetWave = new Float64Array(0);
@@ -90,7 +96,11 @@ export async function createScope(
   let ghostWave: Float64Array | null = null;
   let ghostAge = 0;
   let dot = 0;
-  let wasSounding = false;
+  let drawnSounding = false;
+  let drawnLoopPhase = 0;
+  let positionMoved = false;
+  let sinceRender = 0;
+  let waveStale = true;
   let dirty = true;
   let gridDirty = true;
   let colours = initialColours;
@@ -98,7 +108,6 @@ export async function createScope(
   let height = 0;
   let destroyed = false;
   let view: 'wave' | 'table' | 'loop' = 'wave';
-  let loopPhase = 0;
   let lastUpdate = Number.NEGATIVE_INFINITY;
 
   function strokeWave(
@@ -114,7 +123,7 @@ export async function createScope(
     const step = (width - 2 * SIDE) / (2 * n);
     g.moveTo(SIDE, mid - wave[0]! * amp);
     for (let i = 1; i <= 2 * n; i++) g.lineTo(SIDE + i * step, mid - wave[i % n]! * amp);
-    g.stroke({ ...style, join: 'round' });
+    g.stroke({ ...style, join: 'bevel' });
   }
 
   function drawGrid(): void {
@@ -162,11 +171,13 @@ export async function createScope(
     width = app.screen.width;
     height = app.screen.height;
 
+    sinceRender += dt;
+    if (resized) waveStale = true;
+
     const amount = 1 - Math.exp(-dt / 60);
     const waveMoving = ease(shownWave, targetWave, amount);
     const barsMoving = ease(shownBars, targetBars, amount);
 
-    const ghostVisible = ghostWave !== null;
     if (ghostWave) {
       ghostAge += dt;
       if (ghostAge >= GHOST_MS) ghostWave = null;
@@ -175,43 +186,64 @@ export async function createScope(
     const showTable = view === 'table' && !terrain.empty;
     const showLoop = view === 'loop' && !loop.empty;
     const showWave = !showTable && !showLoop;
-    const nextLoopPhase = showLoop && !reducedMotion ? getLoopPhase() : 0;
-    const loopMoved = nextLoopPhase !== loopPhase;
-    loopPhase = nextLoopPhase;
+    const loopPhase = showLoop && !reducedMotion ? getLoopPhase() : 0;
     const sounding = showWave && !reducedMotion && getPhase() > 0;
     if (sounding) dot = (dot + (dt / 1000) * DOT_CYCLES_PER_SECOND) % 1;
-    const soundingChanged = sounding !== wasSounding;
-    wasSounding = sounding;
 
-    const waveViewMoving = waveMoving || barsMoving || ghostVisible || sounding;
-    const moving = (showWave && waveViewMoving) || soundingChanged || loopMoved;
-    if (!dirty && !resized && !moving) return;
+    const urgent = dirty || resized || (showWave && waveStale);
+    const playheadMoved =
+      sounding ||
+      sounding !== drawnSounding ||
+      loopPhase !== drawnLoopPhase ||
+      (showTable && positionMoved);
+    if (!urgent && (!playheadMoved || sinceRender < PLAYHEAD_FRAME_MS)) return;
     if (width <= 0 || height <= 0) return;
     dirty = false;
+    drawnSounding = sounding;
+    drawnLoopPhase = loopPhase;
+    positionMoved = false;
+    sinceRender = 0;
 
     if (resized || gridDirty) drawGrid();
     gridDirty = false;
     terrain.container.visible = showTable;
     loop.container.visible = showLoop;
-    for (const layer of [grid, bars, ghost, trace, playhead]) layer.visible = showWave;
+    for (const layer of [grid, still, playhead]) layer.visible = showWave;
     if (!showWave) {
       if (showTable) terrain.draw(width, height);
       else loop.draw(width, height, loopPhase);
       app.render();
       return;
     }
-    drawBars();
-    ghost.clear();
-    if (ghostWave) {
-      const alpha = 0.25 * (1 - ghostAge / GHOST_MS);
-      strokeWave(ghost, ghostWave, { width: 3, color: colours.trace, alpha });
+    if (waveStale) {
+      const animating = waveMoving || barsMoving || ghostWave !== null;
+      drawBars();
+      ghost.clear();
+      if (ghostWave) {
+        const alpha = 0.25 * (1 - ghostAge / GHOST_MS);
+        strokeWave(ghost, ghostWave, { width: 3, color: colours.trace, alpha });
+      }
+      trace.clear();
+      strokeWave(trace, shownWave, { width: 10, color: colours.trace, alpha: 0.14 });
+      strokeWave(trace, shownWave, { width: 3, color: colours.trace, alpha: 1 });
+      // Before the first frame there is nothing to cache.
+      still.cacheAsTexture(animating || shownWave.length === 0 ? false : { antialias: true });
+      waveStale = animating;
     }
-    trace.clear();
-    strokeWave(trace, shownWave, { width: 10, color: colours.trace, alpha: 0.14 });
-    strokeWave(trace, shownWave, { width: 3, color: colours.trace, alpha: 1 });
     drawPlayhead(sounding);
     app.render();
   });
+
+  // A restored context has lost what the cached textures held. Pixi listens first, so it is
+  // ready again by the time this runs.
+  function redrawAll(): void {
+    terrain.invalidate();
+    loop.invalidate();
+    waveStale = true;
+    gridDirty = true;
+    dirty = true;
+  }
+  app.canvas.addEventListener('webglcontextrestored', redrawAll);
 
   return {
     update(frame) {
@@ -231,7 +263,8 @@ export async function createScope(
       if (reducedMotion || shownBars.length !== targetBars.length) {
         shownBars = reducedMotion ? targetBars.slice() : new Float64Array(targetBars.length);
       }
-      dirty = true;
+      // Not `dirty`: the other views do not show this data.
+      waveStale = true;
     },
     setTable(t) {
       if (destroyed) return;
@@ -241,7 +274,7 @@ export async function createScope(
     setPosition(p) {
       if (destroyed) return;
       terrain.setPosition(p);
-      dirty = true;
+      positionMoved = true;
     },
     setPeaks(peaks) {
       if (destroyed) return;
@@ -257,6 +290,7 @@ export async function createScope(
       terrain.setColours(c);
       loop.setColours(c);
       colours = c;
+      waveStale = true;
       dirty = true;
       gridDirty = true;
     },
@@ -264,6 +298,10 @@ export async function createScope(
       if (destroyed) return;
       destroyed = true;
       observer.disconnect();
+      app.canvas.removeEventListener('webglcontextrestored', redrawAll);
+      still.cacheAsTexture(false);
+      terrain.release();
+      loop.release();
       app.destroy(true, { children: true });
     },
   };

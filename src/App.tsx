@@ -6,6 +6,7 @@ import { Display } from './ui/Display.tsx';
 import { ExportPanel } from './ui/ExportPanel.tsx';
 import { FxFit } from './ui/FxFit.tsx';
 import { Header } from './ui/Header.tsx';
+import { Hits } from './ui/Hits.tsx';
 import { Macros } from './ui/Macros.tsx';
 import { MovementBar } from './ui/MovementBar.tsx';
 import { Notice } from './ui/Notice.tsx';
@@ -44,27 +45,36 @@ export function App() {
     <StudioContext value={studio}>
       <main class={['app', { 'app-deep': studio.mode() === 'deep' }]}>
         <Header onPresets={() => setPresetsOpen(true)} onSave={() => setSaveOpen(true)} />
-        <Display />
-        <MovementBar />
-        <Styles />
-        <div class="columns">
-          <div class="column">
-            <Macros />
-            <Randomise />
-            <FxFit />
-            <Sources />
-            <PreviewFx />
-          </div>
-          <div class="column">
-            <div class="panel-out">
-              <Pitch />
-              <ExportPanel />
-            </div>
-          </div>
-        </div>
-        <Variations />
-        <Show when={studio.mode() === 'deep'}>
-          <Deep />
+        <Show
+          when={studio.mode() === 'hits'}
+          fallback={
+            <>
+              <Display />
+              <MovementBar />
+              <Styles />
+              <div class="columns">
+                <div class="column">
+                  <Macros />
+                  <Randomise />
+                  <FxFit />
+                  <Sources />
+                  <PreviewFx />
+                </div>
+                <div class="column">
+                  <div class="panel-out">
+                    <Pitch />
+                    <ExportPanel />
+                  </div>
+                </div>
+              </div>
+              <Variations />
+              <Show when={studio.mode() === 'deep'}>
+                <Deep />
+              </Show>
+            </>
+          }
+        >
+          <Hits />
         </Show>
         <Notice />
         <Transport />

@@ -13,6 +13,8 @@ export interface Terrain {
   setPosition(p: number): void; // 0..1
   setColours(c: ScopeColours): void;
   draw(width: number, height: number): void;
+  invalidate(): void; // redraws and caches again at the next draw
+  release(): void; // frees the cached texture
 }
 
 const SIDE = 24;
@@ -20,8 +22,11 @@ const SIDE = 24;
 export function createTerrain(initialColours: ScopeColours): Terrain {
   const waves = new Graphics();
   const current = new Graphics();
+  // Cached as a texture, so that a moving position line does not redraw every wave.
+  const still = new Container();
+  still.addChild(waves);
   const container = new Container();
-  container.addChild(waves, current);
+  container.addChild(still, current);
 
   let table: TerrainTable | null = null;
   let colours = initialColours;
@@ -96,7 +101,11 @@ export function createTerrain(initialColours: ScopeColours): Terrain {
       }
       if (wavesStale) {
         waves.clear();
-        if (table) drawWaves(table);
+        if (table) {
+          drawWaves(table);
+          // Enables the cache, or renews it if it is already on.
+          still.cacheAsTexture({ antialias: true });
+        }
         wavesStale = false;
       }
       if (currentStale) {
@@ -107,6 +116,13 @@ export function createTerrain(initialColours: ScopeColours): Terrain {
         }
         currentStale = false;
       }
+    },
+    invalidate() {
+      wavesStale = true;
+      currentStale = true;
+    },
+    release() {
+      still.cacheAsTexture(false);
     },
   };
 }

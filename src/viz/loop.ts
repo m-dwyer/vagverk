@@ -7,6 +7,8 @@ export interface LoopView {
   setPeaks(peaks: Float32Array | null): void; // per column: minL, maxL, minR, maxR
   setColours(c: ScopeColours): void;
   draw(width: number, height: number, phase: number): void; // phase 0 hides the playhead
+  invalidate(): void; // redraws and caches again at the next draw
+  release(): void; // frees the cached texture
 }
 
 const SIDE = 24;
@@ -14,8 +16,11 @@ const SIDE = 24;
 export function createLoop(initialColours: ScopeColours): LoopView {
   const columns = new Graphics();
   const playhead = new Graphics();
+  // Cached as a texture, so that a moving playhead does not redraw every column.
+  const still = new Container();
+  still.addChild(columns);
   const container = new Container();
-  container.addChild(columns, playhead);
+  container.addChild(still, playhead);
 
   let peaks: Float32Array | null = null;
   let colours = initialColours;
@@ -62,7 +67,11 @@ export function createLoop(initialColours: ScopeColours): LoopView {
       }
       if (stale) {
         columns.clear();
-        if (peaks) drawColumns(peaks);
+        if (peaks) {
+          drawColumns(peaks);
+          // Enables the cache, or renews it if it is already on.
+          still.cacheAsTexture({ antialias: true });
+        }
         stale = false;
       }
       playhead.clear();
@@ -71,6 +80,12 @@ export function createLoop(initialColours: ScopeColours): LoopView {
           .rect(SIDE + phase * (width - 2 * SIDE) - 1, 0, 2, height)
           .fill({ color: colours.pin });
       }
+    },
+    invalidate() {
+      stale = true;
+    },
+    release() {
+      still.cacheAsTexture(false);
     },
   };
 }

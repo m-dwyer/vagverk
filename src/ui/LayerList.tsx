@@ -1,6 +1,6 @@
 import { For, Show, useContext } from 'solid-js';
 import type { LayerMode, SourceKind } from '../model/recipe.ts';
-import { LAYER_MODES, MAX_LAYERS, SOURCE_KINDS } from '../model/recipe.ts';
+import { LAYER_MODES, MAX_LAYERS, SOURCE_KINDS, STANDARD_SOURCES } from '../model/recipe.ts';
 import { StudioContext } from '../state/studio.ts';
 import { formatParam, SOURCE_LABELS, usesRatio } from './labels.ts';
 import { ParamSlider } from './ParamSlider.tsx';
@@ -13,7 +13,6 @@ const MODE_LABELS: Record<LayerMode, string> = {
   am: 'AM',
   fade: 'Crossfade',
 };
-const SOURCE_OPTIONS = SOURCE_KINDS.map((kind) => ({ value: kind, label: SOURCE_LABELS[kind] }));
 const MODE_OPTIONS = LAYER_MODES.map((mode) => ({ value: mode, label: MODE_LABELS[mode] }));
 
 type SliderKey = 'level' | 'colour' | 'ratio' | 'multiple' | 'phase';
@@ -48,6 +47,13 @@ export function LayerList() {
   const studio = useContext(StudioContext);
   const layers = () => studio.active().layers;
   const full = () => layers().length >= MAX_LAYERS;
+  const sourceOptions = (chosen: SourceKind) =>
+    (studio.active().own === null && chosen !== 'own' ? STANDARD_SOURCES : SOURCE_KINDS).map(
+      (kind) => ({
+        value: kind,
+        label: SOURCE_LABELS[kind],
+      }),
+    );
 
   return (
     <div class="layers">
@@ -84,7 +90,7 @@ export function LayerList() {
                 id={`layer-${i}-source`}
                 label="Wave"
                 value={layer().source}
-                options={SOURCE_OPTIONS}
+                options={sourceOptions(layer().source)}
                 onChange={(v) => studio.setLayer(i, { source: v as SourceKind })}
               />
               <Select
@@ -108,7 +114,13 @@ export function LayerList() {
                 {(slider) => (
                   <Show when={slider.key !== 'ratio' || usesRatio(layer().source)}>
                     <div class="param">
-                      <label for={`layer-${i}-${slider.key}`}>{slider.label}</label>
+                      <label for={`layer-${i}-${slider.key}`}>
+                        {slider.key === 'colour' &&
+                        layer().source === 'own' &&
+                        studio.ownCount() > 1
+                          ? 'Position'
+                          : slider.label}
+                      </label>
                       <span class="param-value">{slider.readout(layer()[slider.key])}</span>
                       <Range
                         class="param-range"

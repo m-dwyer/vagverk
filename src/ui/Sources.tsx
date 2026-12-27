@@ -1,9 +1,10 @@
-import { For, useContext } from 'solid-js';
+import { createMemo, For, Show, useContext } from 'solid-js';
 import { renderSource, WORK } from '../dsp/sources.ts';
 import type { SourceKind } from '../model/recipe.ts';
-import { SOURCE_KINDS } from '../model/recipe.ts';
+import { STANDARD_SOURCES } from '../model/recipe.ts';
 import { StudioContext } from '../state/studio.ts';
 import { SOURCE_LABELS } from './labels.ts';
+import { OwnWave } from './OwnWave.tsx';
 
 const ICON_COLOURS: Record<SourceKind, number> = {
   sine: 0,
@@ -18,6 +19,7 @@ const ICON_COLOURS: Record<SourceKind, number> = {
   metal: 0.4,
   noise: 0.6,
   chip: 0.6,
+  own: 0,
 };
 
 const ICON_POINTS = 48;
@@ -32,38 +34,75 @@ function iconPath(kind: SourceKind): string {
   return path;
 }
 
-const ICONS = Object.fromEntries(SOURCE_KINDS.map((kind) => [kind, iconPath(kind)])) as Record<
+const ICONS = Object.fromEntries(STANDARD_SOURCES.map((kind) => [kind, iconPath(kind)])) as Record<
   SourceKind,
   string
 >;
 
+function ownPath(points: Float64Array | null): string {
+  let path = '';
+  for (let i = 0; i <= ICON_POINTS; i++) {
+    const at = points ? Math.floor((i * points.length) / ICON_POINTS) % points.length : 0;
+    const value = points?.[at] ?? 0;
+    path += `${i === 0 ? 'M' : 'L'}${i} ${(12 - value * 10).toFixed(2)}`;
+  }
+  return path;
+}
+
 export function Sources() {
   const studio = useContext(StudioContext);
+  // Stays true once your own wave has been chosen.
+  const opened = createMemo<boolean>(
+    (before) => before === true || studio.active().source === 'own',
+  );
 
   return (
-    <fieldset class="group">
-      <legend class="legend">Base wave</legend>
-      <div class="source-grid">
-        <For each={SOURCE_KINDS}>
-          {(kind) => (
-            <label class="option source" for={`source-${kind}`}>
-              <input
-                class="visually-hidden"
-                type="radio"
-                id={`source-${kind}`}
-                name="source"
-                value={kind}
-                checked={studio.active().source === kind}
-                onChange={() => studio.setSource(kind)}
-              />
-              <svg class="source-icon" viewBox="0 0 48 24" aria-hidden="true">
-                <path d={ICONS[kind]} />
-              </svg>
-              <span>{SOURCE_LABELS[kind]}</span>
-            </label>
-          )}
-        </For>
-      </div>
-    </fieldset>
+    <div class="panel">
+      <fieldset class="group">
+        <legend class="legend">Base wave</legend>
+        <div class="source-grid">
+          <For each={STANDARD_SOURCES}>
+            {(kind) => (
+              <label class="option source" for={`source-${kind}`}>
+                <input
+                  class="visually-hidden"
+                  type="radio"
+                  id={`source-${kind}`}
+                  name="source"
+                  value={kind}
+                  checked={studio.active().source === kind}
+                  onChange={() => studio.setSource(kind)}
+                />
+                <svg class="source-icon" viewBox="0 0 48 24" aria-hidden="true">
+                  <path d={ICONS[kind]} />
+                </svg>
+                <span>{SOURCE_LABELS[kind]}</span>
+              </label>
+            )}
+          </For>
+          <label class="option source own-source" for="source-own">
+            <input
+              class="visually-hidden"
+              type="radio"
+              id="source-own"
+              name="source"
+              value="own"
+              checked={studio.active().source === 'own'}
+              onChange={() => studio.startOwn()}
+            />
+            <svg class="source-icon" viewBox="0 0 48 24" aria-hidden="true">
+              <path d={ownPath(studio.ownPoints())} />
+            </svg>
+            <span>Your own wave</span>
+          </label>
+        </div>
+      </fieldset>
+      {/* Hidden rather than removed, so that typed text and a loaded file stay. */}
+      <Show when={opened()}>
+        <div hidden={studio.active().source !== 'own'}>
+          <OwnWave />
+        </div>
+      </Show>
+    </div>
   );
 }

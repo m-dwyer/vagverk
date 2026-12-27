@@ -16,8 +16,12 @@ export function Transport() {
   const studio = useContext(StudioContext);
   let pressed: number | null = null;
 
+  const hits = () => studio.mode() === 'hits';
+  // A hit plays once, so the Play button never turns into Stop for it.
+  const playing = () => !hits() && studio.sounding() !== null;
+
   const keys = createMemo(() => {
-    const { midi } = studio.doc().recipe;
+    const { midi } = hits() ? studio.shot() : studio.doc().recipe;
     const base = midi - (midi % 12);
     return Array.from({ length: 25 }, (_, i) => base + i);
   });
@@ -36,15 +40,16 @@ export function Transport() {
     <div class="transport">
       <button
         type="button"
-        class={['button', 'play', { 'play-on': studio.sounding() !== null }]}
-        title="Play or stop (Space)"
+        class={['button', 'play', { 'play-on': playing() }]}
+        title={hits() ? 'Play (Space)' : 'Play or stop (Space)'}
         disabled={!studio.supported}
         onClick={() => {
-          if (studio.sounding() === null) studio.play(studio.doc().recipe.midi);
+          if (hits()) studio.playShot();
+          else if (studio.sounding() === null) studio.play(studio.doc().recipe.midi);
           else studio.stop();
         }}
       >
-        {studio.sounding() === null ? 'Play' : 'Stop'}
+        {playing() ? 'Stop' : 'Play'}
       </button>
       <div class="keyboard">
         <For each={keys()}>

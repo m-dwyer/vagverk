@@ -1,4 +1,5 @@
 import { createMemo, For, Show, useContext } from 'solid-js';
+import { hashShot } from '../model/shot.ts';
 import { FACTORY_PRESETS } from '../model/styles.ts';
 import { hashSound } from '../model/table.ts';
 import type { Mode } from '../state/studio.ts';
@@ -8,14 +9,25 @@ import { LookPicker } from './LookPicker.tsx';
 const MODES: readonly { id: Mode; label: string }[] = [
   { id: 'instant', label: 'Instant' },
   { id: 'deep', label: 'Deep' },
+  { id: 'hits', label: 'Hits' },
 ];
 
 export function Header(props: { onPresets: () => void; onSave: () => void }) {
   const studio = useContext(StudioContext);
 
   const edited = createMemo(() => {
-    const { presetName, recipe, style, table } = studio.doc();
-    const matches = [...studio.presets(), ...FACTORY_PRESETS].filter((p) => p.name === presetName);
+    const { presetName, recipe, style, table, shot } = studio.doc();
+    if (studio.mode() === 'hits') {
+      const hits = studio
+        .presets()
+        .flatMap((p) =>
+          p.name === presetName && p.shot ? [{ shot: p.shot, recipe: p.recipe }] : [],
+        );
+      const current = hashShot(shot, recipe);
+      return hits.length > 0 && hits.every((p) => hashShot(p.shot, p.recipe) !== current);
+    }
+    const waves = [...studio.presets().filter((p) => !p.shot), ...FACTORY_PRESETS];
+    const matches = waves.filter((p) => p.name === presetName);
     const hash = hashSound({ recipe, style, table });
     return matches.length > 0 && matches.every((p) => hashSound(p) !== hash);
   });

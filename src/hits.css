@@ -1,0 +1,65 @@
+/* Hits page */
+
+/* The same height as the wave display under a movement bar. */
+.hit-screen {
+  height: clamp(150px, 24vh, 340px);
+  overflow: hidden;
+  border: var(--panel-edge);
+  border-radius: var(--r);
+  background: var(--screen);
+}
+
+.hit-wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hit-wave path {
+  fill: var(--trace);
+  stroke: var(--trace);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.hit-wave line {
+  stroke: var(--screen-text);
+  stroke-opacity: 0.35;
+  vector-effect: non-scaling-stroke;
+}
+
+.hit-params {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px 24px;
+}
+
+.hit-params > * {
+  min-width: 0;
+}
+
+.hit-body .legend {
+  margin-bottom: 0;
+}
+
+/* Four at most, so Keep and Use share a line and kits of 8 and 12 fill whole rows. */
+.kit .tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  .kit .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.hit-mark {
+  width: 16px;
+  height: 10px;
+  margin-left: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}

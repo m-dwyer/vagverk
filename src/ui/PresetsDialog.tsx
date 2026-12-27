@@ -29,6 +29,17 @@ function LoopMark() {
   );
 }
 
+function HitMark() {
+  return (
+    <>
+      <svg class="hit-mark" viewBox="0 0 16 10" aria-hidden="true">
+        <path d="M2 9V1l3 8 3-6 3 5 3-3" />
+      </svg>
+      <span class="visually-hidden"> hit</span>
+    </>
+  );
+}
+
 export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
   const studio = useContext(StudioContext);
   const [query, setQuery] = createSignal('');
@@ -110,11 +121,20 @@ export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
                 }}
               >
                 {preset().name}
-                <Show when={isMoving(preset().table)}>
-                  <MovesMark />
-                </Show>
-                <Show when={isStacked(preset().stack)}>
-                  <LoopMark />
+                <Show
+                  when={preset().shot}
+                  fallback={
+                    <>
+                      <Show when={isMoving(preset().table)}>
+                        <MovesMark />
+                      </Show>
+                      <Show when={isStacked(preset().stack)}>
+                        <LoopMark />
+                      </Show>
+                    </>
+                  }
+                >
+                  <HitMark />
                 </Show>
               </button>
               <button

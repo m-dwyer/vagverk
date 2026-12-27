@@ -114,6 +114,7 @@ function wild(
     macros: MACRO_DEFAULTS,
     layers: locks.has('layers') ? recipe.layers : wildLayers(style, rng),
     pins: locks.has('pins') ? recipe.pins : NO_PINS,
+    own: recipe.own,
   });
 }
 
@@ -142,6 +143,7 @@ function mutate(
     macros: recipe.macros,
     layers: locks.has('layers') ? recipe.layers : mutateLayers(recipe.layers, style, rng),
     pins: recipe.pins,
+    own: recipe.own,
   });
 }
 
@@ -162,6 +164,7 @@ function nudge(recipe: Recipe, locks: ReadonlySet<LockId>, seed: number, rng: ()
     macros: recipe.macros,
     layers: locks.has('layers') ? recipe.layers : nudgeLayers(recipe.layers, rng),
     pins: recipe.pins,
+    own: recipe.own,
   });
 }
 

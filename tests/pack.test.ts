@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { fileStem } from '../src/export/naming.ts';
 import type { PackFormat } from '../src/export/pack.ts';
 import { exportPack } from '../src/export/pack.ts';
+import { exportShot, shotSetup, shotStem } from '../src/export/shot.ts';
 import { stackStem } from '../src/export/stack.ts';
 import { DEFAULT_TABLE_OPTIONS, tableStem } from '../src/export/table.ts';
 import { DEFAULT_CUSTOM } from '../src/export/targets.ts';
 import { makeRecipe } from '../src/model/recipe.ts';
+import { makeShot } from '../src/model/shot.ts';
 import { makeStack, NO_STACK } from '../src/model/stack.ts';
 import { makeTable, NO_TABLE } from '../src/model/table.ts';
 import type { UserPreset } from '../src/state/presets.ts';
@@ -28,6 +30,7 @@ const presets: UserPreset[] = recipes.map((recipe, i) => ({
   locks: [],
   table: NO_TABLE,
   stack: NO_STACK,
+  shot: null,
 }));
 
 describe('exportPack', () => {
@@ -96,6 +99,24 @@ describe('exportPack', () => {
       expect(wav[22], folder).toBe(2);
     }
     expect(strFromU8(files['README.txt']!)).toContain('Tonverk, loops');
+  });
+
+  it('writes a hit mono per target, with its own stem and steps', () => {
+    const recipe = recipes[0]!;
+    const shot = makeShot({ kind: 'hat' });
+    const files = unzipSync(exportPack([{ recipe, shot }], devices, 'x', '').bytes);
+    for (const [folder, target] of [
+      ['Digitakt II', 'digitakt2'],
+      ['Tonverk', 'tonverk'],
+    ] as const) {
+      expect(files[`${folder}/${shotStem(shot, recipe)}.wav`], folder).toEqual(
+        exportShot(shot, recipe, target, DEFAULT_CUSTOM).bytes,
+      );
+    }
+    const readme = strFromU8(files['README.txt']!);
+    expect(readme).toContain('Tonverk, hits');
+    expect(readme).toContain(shotSetup('digitakt2')[2]);
+    expect(readme).not.toContain('FORWARD LOOP');
   });
 
   it('cleans the label', () => {

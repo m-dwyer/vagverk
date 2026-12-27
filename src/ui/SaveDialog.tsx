@@ -1,5 +1,5 @@
 import { createEffect, useContext } from 'solid-js';
-import { defaultPresetName, parseTags } from '../state/presets.ts';
+import { parseTags } from '../state/presets.ts';
 import { StudioContext } from '../state/studio.ts';
 
 export function SaveDialog(props: { open: boolean; onClose: () => void }) {
@@ -9,7 +9,7 @@ export function SaveDialog(props: { open: boolean; onClose: () => void }) {
   let tagsInput!: HTMLInputElement;
 
   createEffect(
-    () => ({ open: props.open, name: defaultPresetName(studio.doc().recipe) }),
+    () => ({ open: props.open, name: studio.suggestedName() }),
     ({ open, name }) => {
       if (open && !dialog.open) {
         nameInput.value = name;

@@ -32,6 +32,7 @@ function sameDiscrete(a: Recipe, b: Recipe): boolean {
   };
   return (
     a.source === b.source &&
+    a.own === b.own &&
     a.seed === b.seed &&
     a.params.ratio === b.params.ratio &&
     a.params.combSpacing === b.params.combSpacing &&
@@ -68,6 +69,7 @@ function mixture(
     macros,
     layers,
     pins,
+    own: parts.own,
   });
 }
 
