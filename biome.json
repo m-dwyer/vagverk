@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/hardware-test", "!**/pnpm-lock.yaml"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/hardware-test",
+      "!**/pnpm-lock.yaml",
+      "!.claude/agents",
+      "!.claude/skills/impeccable",
+      "!.impeccable"
+    ]
   },
   "formatter": {
     "enabled": true,
