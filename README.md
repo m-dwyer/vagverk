@@ -1,33 +1,124 @@
 # Vågverk
 
-A browser app for making single-cycle waveforms and exporting them as WAV files for the Elektron
-Digitakt II and Tonverk.
+A browser app for making sounds for the Elektron Digitakt II and Tonverk: single-cycle waves, wavetables, stereo loops, chords and drum hits, exported as WAV files that are in tune and ready to load.
+
+Everything runs in the browser. There is no server, and audio you import never leaves your computer.
 
 ## Getting started
 
+You need [mise](https://mise.jdx.dev), which installs the right Node and pnpm.
+
 ```sh
+mise trust
 mise install
 mise run setup
 mise run dev
 ```
 
-Other tasks:
+Then open the address it prints, usually `http://localhost:5173`.
 
-- `mise run build`: production build
-- `mise run test`: tests
-- `mise run lint`: Biome lint and format check
-- `mise run typecheck`: TypeScript check
-- `mise run check`: lint, typecheck and tests
-- `mise run hardware-test`: write test files and a checklist to `hardware-test/`
+## Making a sound
+
+1. Pick a **style**, or load one of the 48 factory presets.
+2. Shape it with the sliders: **Bright**, **Dirt**, **Body** and **Twist**.
+3. Raise **Motion** to make it move, or **Thick** to stack it into a wide stereo loop.
+4. Choose your device and export.
+
+**Randomise** gives you a new idea each time. **Make 12 variations** gives you a grid to listen through: keep the ones you like and export them together.
+
+There are three pages:
+
+- **Instant**: the quick controls above.
+- **Deep**: the same sound with every setting, up to three extra layers, 32 harmonics you can draw, and locks that Randomise respects.
+- **Hits**: kicks, toms, snares, claps, hats, zaps, percussion and noise, made from a sine or from your own sound. **Make a kit** creates one of each.
+
+### Base waves
+
+Twelve are built in. **Your own wave** can be drawn, typed as a formula, or taken from a recording: Vågverk finds the pitch and extracts one clean wave or a 32-wave table.
+
+In a formula, `x` runs from 0 to 1 through the wave, and `m` from 0 to 1 through the movement:
+
+```
+sin(2pi*x + 6*m*sin(4pi*x))
+```
+
+### Motion
+
+With Motion up, a sound travels from its start to an end sound. Vågverk picks an end that suits the style, or you can switch **Edit** to **End** and shape it with the same controls.
+
+### Thick and chords
+
+Thick stacks up to nine detuned voices into a loop of 1 to 8 seconds that repeats without a click. Add a chord for a whole stab in one sample. With Motion as well, the sound travels inside the loop.
+
+### Shape it for, and Preview through effects
+
+**Shape it for** adjusts a sound to suit an effect, such as the Tonverk's Filterbank or Filter Folder. **Preview through effects** lets you listen through approximate effects. They are never part of an export.
+
+## What it exports
+
+| Sound                 | Digitakt II                                   | Tonverk                                                |
+| --------------------- | --------------------------------------------- | ------------------------------------------------------ |
+| Single wave           | Oneshot, forward loop                         | Single Player, forward loop                            |
+| With Motion           | Chain of up to 64 slices for the Grid machine | Wavetable for Wavefinder and Waveswarmer               |
+| With Thick or a chord | Stereo loop for Oneshot                       | Stereo loop for Single Player or Grainer               |
+| Octave set            | –                                             | One file per octave with an SFZ file, for Multi Player |
+| Hit or kit            | Separate files, or one file of equal slices   | Separate files, or one file of equal slices            |
+
+Digitakt II files are 48 kHz, 16-bit. Tonverk files are 48 kHz, 32-bit float. **Custom** offers 44.1 to 96 kHz, 16-bit, 24-bit or 32-bit float, mono or stereo (hits are always mono). The app shows the setup steps for the device you choose.
 
 ## File names
 
-Exported files are named after what is in them, for example `C3-m36_saw-fold_sc_7F3A.wav`:
+For example `C3-m36_saw-fold_sc_7F3A.wav`:
 
-- `C3`: the key, in Elektron numbering, where MIDI 60 is C5
-- `m36`: the MIDI note
-- `saw-fold`: the base wave and the strongest shaping
-- `sc`: single cycle
-- `7F3A`: a 4-character ID computed from the whole recipe
+- `C3-m36`: the note in Elektron numbering, where MIDI 60 is C5, and its MIDI number
+- `saw-fold`: the base wave and its strongest shaping. Loops with a chord show the chord instead of the shaping, and hits show the kind and character, such as `kick-hard`
+- `sc`: the kind of file
+- `7F3A`: an ID computed from the whole sound, so different sounds get different names
+
+| Code   | Kind                                                                                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sc`   | Single cycle                                                                                                                                        |
+| `ch64` | Chain of 64 slices                                                                                                                                  |
+| `tbl`  | Wavetable. It has no note, because the machine sets the pitch. A `_wt512` ending gives the wave size, and `_wt512r` turns off gliding between waves |
+| `lp`   | Loop                                                                                                                                                |
+| `oct`  | Octave set                                                                                                                                          |
+| `hit`  | Drum hit                                                                                                                                            |
+
+Files that hold several notes or sounds are named differently: octave sets start with the note letter only (`C_saw-fold_oct_7F3A`), and mixed chains and kits have `mix` or `kit` in place of the wave (`C3-m36_mix_ch8_7F3A`, `kit_ch8_7F3A`).
+
+## Shortcuts
+
+| Key                       | Action                            |
+| ------------------------- | --------------------------------- |
+| Space                     | Play or stop (on Hits, play once) |
+| A W S E D F T G Y H U J K | Play notes                        |
+| R                         | Randomise                         |
+| V                         | Make 12 variations                |
+| B                         | Make a kit (Hits)                 |
+| M                         | Switch between Instant and Deep   |
+| ⌘Z, ⇧⌘Z                   | Undo, redo                        |
+| ⌘S                        | Save preset                       |
+
+Use Ctrl instead of ⌘ on Windows and Linux.
+
+Double-click one of the main sliders, or a setting in Deep, to reset it. The **Look** menu has six colours and three styles.
+
+## Not confirmed on hardware yet
+
+The formats follow the Digitakt II (OS 1.17) and Tonverk (OS 1.5.2) manuals, but these points come from forum reports or are not documented:
+
+- which key plays a sample at its original pitch
+- how cleanly very short loops play
+- whether loop points stored in a WAV file are used
+
+`mise run hardware-test` writes a set of test files and a checklist to `hardware-test/` for checking them.
+
+## Development
+
+- `mise run check`: lint, types and tests
+- `mise run build`: production build in `dist/`
+- `mise run hardware-test`: the hardware test files
+
+`CLAUDE.md` describes the code layout and rules.
 
 Vågverk is an independent project and is not affiliated with Elektron.
