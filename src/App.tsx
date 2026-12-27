@@ -1,6 +1,7 @@
-import { createSignal, onSettled } from 'solid-js';
+import { createSignal, onSettled, Show } from 'solid-js';
 import type { KeyValueStore } from './state/presets.ts';
 import { createStudio, StudioContext } from './state/studio.ts';
+import { Deep } from './ui/Deep.tsx';
 import { Display } from './ui/Display.tsx';
 import { ExportPanel } from './ui/ExportPanel.tsx';
 import { Header } from './ui/Header.tsx';
@@ -14,6 +15,7 @@ import { Sources } from './ui/Sources.tsx';
 import { Styles } from './ui/Styles.tsx';
 import { installShortcuts } from './ui/shortcuts.ts';
 import { Transport } from './ui/Transport.tsx';
+import { Variations } from './ui/Variations.tsx';
 
 function browserStorage(): KeyValueStore {
   try {
@@ -37,7 +39,7 @@ export function App() {
 
   return (
     <StudioContext value={studio}>
-      <main class="app">
+      <main class={['app', { 'app-deep': studio.mode() === 'deep' }]}>
         <Header onPresets={() => setPresetsOpen(true)} onSave={() => setSaveOpen(true)} />
         <Display />
         <Styles />
@@ -52,6 +54,10 @@ export function App() {
             <ExportPanel />
           </div>
         </div>
+        <Variations />
+        <Show when={studio.mode() === 'deep'}>
+          <Deep />
+        </Show>
         <Notice />
         <Transport />
       </main>

@@ -6,6 +6,7 @@ import {
   makeRecipe,
   PARAM_IDS,
   PARAM_SPECS,
+  parseLocks,
   parseRecipe,
   resolveParams,
 } from '../src/model/recipe.ts';
@@ -72,6 +73,38 @@ describe('hashRecipe', () => {
     }
     for (const id of MACRO_IDS) {
       expect(hashRecipe(makeRecipe({ macros: { [id]: 0.75 } })), id).not.toBe(hash);
+    }
+  });
+
+  it('changes with any layer field or pin', () => {
+    const layered = hashRecipe(makeRecipe({ layers: [{}] }));
+    expect(layered).not.toBe(hash);
+    const changes = [
+      { on: false },
+      { source: 'fm' },
+      { mode: 'ring' },
+      { level: 0.7 },
+      { colour: 0.3 },
+      { ratio: 5 },
+      { multiple: 3 },
+      { phase: 0.25 },
+    ] as const;
+    for (const change of changes) {
+      const changed = hashRecipe(makeRecipe({ layers: [change] }));
+      expect(changed, Object.keys(change)[0]).not.toBe(layered);
+    }
+    expect(hashRecipe(makeRecipe({ pins: [0.5] }))).not.toBe(hash);
+  });
+});
+
+describe('parseLocks', () => {
+  it('keeps unique known ids in LOCK_IDS order', () => {
+    expect(parseLocks(['drive', 'nope', 'source', 'drive', 4])).toEqual(['source', 'drive']);
+  });
+
+  it('gives an empty list for anything else', () => {
+    for (const value of [undefined, null, 'drive', { drive: true }]) {
+      expect(parseLocks(value)).toEqual([]);
     }
   });
 });

@@ -15,6 +15,13 @@ export function shapeWord(recipe: Recipe): string {
     ['sub', q.sub * 0.6],
     ['odd', Math.abs(q.oddEven) * 0.7],
     ['skew', Math.abs(q.asym) * 0.7],
+    ['sync', q.sync],
+    ['bend', Math.abs(q.bend) * 0.7],
+    ['clip', q.clip],
+    ['stretch', q.stretch],
+    ['formant', q.formant],
+    ['layer', Math.max(0, ...recipe.layers.filter((l) => l.on).map((l) => l.level)) * 0.5],
+    ['drawn', Math.min(1, recipe.pins.filter((pin) => pin !== null).length / 8) * 0.6],
   ];
   let word = 'pure';
   let best = 0;

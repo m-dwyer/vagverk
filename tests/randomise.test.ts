@@ -8,7 +8,7 @@ describe('randomise', () => {
   it('is deterministic', () => {
     const input = styleStart('acid', 36);
     for (const amount of AMOUNTS) {
-      const options = { amount, style: 'acid', seed: 9, lockSource: false } as const;
+      const options = { amount, style: 'acid', seed: 9, locks: new Set<never>() } as const;
       expect(randomise(input, options)).toEqual(randomise(input, options));
     }
   });
@@ -17,7 +17,8 @@ describe('randomise', () => {
     const input = styleStart('industrial', 36);
     for (const amount of AMOUNTS) {
       for (let seed = 1; seed <= 5; seed++) {
-        const out = randomise(input, { amount, style: 'industrial', seed, lockSource: true });
+        const locks = new Set(['source'] as const);
+        const out = randomise(input, { amount, style: 'industrial', seed, locks });
         expect(out.source).toBe(input.source);
       }
     }

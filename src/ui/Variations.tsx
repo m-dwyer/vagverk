@@ -1,0 +1,83 @@
+import { For, Show, useContext } from 'solid-js';
+import { shapeWord } from '../export/naming.ts';
+import { StudioContext } from '../state/studio.ts';
+import { SOURCE_LABELS } from './labels.ts';
+
+export function Variations() {
+  const studio = useContext(StudioContext);
+  const items = () => studio.variations.items();
+  const kept = () => items().filter((item) => item.picked).length;
+
+  return (
+    <Show when={items().length > 0 || studio.variations.busy()}>
+      <section class="section variations">
+        <h2 class="section-title">Variations</h2>
+        <div class="variation-actions">
+          <button type="button" class="button" onClick={() => studio.variations.make()}>
+            {kept() > 0 ? 'Replace the rest' : 'Make 12 more'}
+          </button>
+          <button
+            type="button"
+            class="button"
+            disabled={items().length === 0}
+            onClick={() => studio.variations.exportPicked()}
+          >
+            {kept() > 0 ? `Export ${kept()} kept` : `Export all ${items().length}`}
+          </button>
+          <button type="button" class="button" onClick={() => studio.variations.close()}>
+            Close
+          </button>
+        </div>
+        <p class="help">
+          Click a wave to hear it. Keep the ones you like, then export them as a pack.
+        </p>
+        <ul class="tiles">
+          <For each={items()} keyed={false}>
+            {(item, i) => (
+              <li class="tile">
+                <button
+                  type="button"
+                  class={['tile-play', { 'tile-on': studio.variations.auditionId() === item().id }]}
+                  aria-label={`Play variation ${i + 1}, ${SOURCE_LABELS[item().recipe.source]}, ${shapeWord(item().recipe)}`}
+                  aria-pressed={studio.variations.auditionId() === item().id ? 'true' : 'false'}
+                  onClick={() => studio.variations.audition(item().id)}
+                >
+                  <svg
+                    class="tile-wave"
+                    viewBox="0 0 64 32"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path d={item().path} />
+                  </svg>
+                  <span class="tile-code">{item().stem.slice(-4)}</span>
+                </button>
+                <div class="tile-actions">
+                  <label class="check" for={`variation-${i}-keep`}>
+                    <input
+                      type="checkbox"
+                      id={`variation-${i}-keep`}
+                      name={`variation-${i}-keep`}
+                      aria-label={`Keep variation ${i + 1}`}
+                      checked={item().picked}
+                      onChange={() => studio.variations.togglePick(item().id)}
+                    />
+                    Keep
+                  </label>
+                  <button
+                    type="button"
+                    class="button tile-use"
+                    aria-label={`Use variation ${i + 1}`}
+                    onClick={() => studio.variations.use(item().id)}
+                  >
+                    Use
+                  </button>
+                </div>
+              </li>
+            )}
+          </For>
+        </ul>
+      </section>
+    </Show>
+  );
+}

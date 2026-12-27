@@ -54,6 +54,10 @@ export function installShortcuts(studio: Studio, openSave: () => void): () => vo
       return;
     } else if (key === 'r') {
       studio.randomiseNow();
+    } else if (key === 'v') {
+      studio.variations.make();
+    } else if (key === 'm') {
+      studio.setMode(studio.mode() === 'deep' ? 'instant' : 'deep');
     } else {
       const offset = key.length === 1 ? NOTE_KEYS.indexOf(key) : -1;
       if (offset < 0) return;

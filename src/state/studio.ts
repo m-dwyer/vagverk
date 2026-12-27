@@ -1,20 +1,31 @@
 import { createContext, createEffect, createMemo, createSignal } from 'solid-js';
 import { createPlayer } from '../audio/player.ts';
 import { synthesise } from '../dsp/fft.ts';
-import { renderLoop, renderSpectrum } from '../dsp/render.ts';
+import type { Tone } from '../dsp/render.ts';
+import { renderLoop, renderTone } from '../dsp/render.ts';
 import { peakNormalise } from '../dsp/sources.ts';
 import { download } from '../export/download.ts';
 import { fileStem } from '../export/naming.ts';
-import type { ExportFile } from '../export/pack.ts';
-import { exportBoth, exportSingle } from '../export/pack.ts';
+import type { ExportFile, PackFormat } from '../export/pack.ts';
+import { exportBoth, exportPack, exportSingle } from '../export/pack.ts';
 import type { ExportFormat } from '../export/targets.ts';
 import { DEFAULT_CUSTOM, TARGETS } from '../export/targets.ts';
 import type { RandomAmount } from '../model/randomise.ts';
 import { randomise } from '../model/randomise.ts';
-import type { MacroId, Recipe, SourceKind } from '../model/recipe.ts';
-import { MIDI_MAX, MIDI_MIN, parseRecipe } from '../model/recipe.ts';
+import type { Layer, LockId, MacroId, ParamId, Recipe, SourceKind } from '../model/recipe.ts';
+import {
+  MAX_LAYERS,
+  MIDI_MAX,
+  MIDI_MIN,
+  makeLayer,
+  makeRecipe,
+  NO_PINS,
+  PARAM_SPECS,
+  parseLocks,
+  parseRecipe,
+} from '../model/recipe.ts';
 import type { StyleId } from '../model/styles.ts';
-import { FACTORY_PRESETS, STYLE_IDS, styleStart } from '../model/styles.ts';
+import { FACTORY_PRESETS, STYLE_IDS, STYLES, styleStart } from '../model/styles.ts';
 import * as history from './history.ts';
 import type { KeyValueStore, UserPreset } from './presets.ts';
 import {
@@ -25,17 +36,21 @@ import {
   savePresets,
   serialisePresets,
 } from './presets.ts';
+import { createVariations } from './variations.ts';
 
 export interface Doc {
   readonly recipe: Recipe;
   readonly style: StyleId;
   readonly presetName: string | null;
+  readonly locks: readonly LockId[];
 }
 
 export type ExportChoice = 'digitakt2' | 'tonverk' | 'both' | 'custom';
+export type Mode = 'instant' | 'deep';
 
 interface Session {
   doc: Doc;
+  mode: Mode;
   exportChoice: ExportChoice;
   customFormat: ExportFormat;
   volume: number;
@@ -60,7 +75,8 @@ function parseFormat(value: unknown): ExportFormat {
 
 function restoreSession(storage: KeyValueStore): Session {
   let saved: {
-    doc?: { recipe?: unknown; style?: unknown; presetName?: unknown };
+    doc?: { recipe?: unknown; style?: unknown; presetName?: unknown; locks?: unknown };
+    mode?: unknown;
     exportChoice?: unknown;
     customFormat?: unknown;
     volume?: unknown;
@@ -73,10 +89,12 @@ function restoreSession(storage: KeyValueStore): Session {
   const recipe = parseRecipe(saved.doc?.recipe);
   const style = STYLE_IDS.find((id) => id === saved.doc?.style) ?? 'acid';
   const name = saved.doc?.presetName;
+  const locks = parseLocks(saved.doc?.locks);
   return {
     doc: recipe
-      ? { recipe, style, presetName: typeof name === 'string' ? name : null }
-      : { recipe: styleStart('acid', 36), style: 'acid', presetName: null },
+      ? { recipe, style, presetName: typeof name === 'string' ? name : null, locks }
+      : { recipe: styleStart('acid', 36), style: 'acid', presetName: null, locks },
+    mode: saved.mode === 'deep' ? 'deep' : 'instant',
     exportChoice: EXPORT_CHOICES.find((c) => c === saved.exportChoice) ?? 'digitakt2',
     customFormat: parseFormat(saved.customFormat),
     volume:
@@ -84,6 +102,15 @@ function restoreSession(storage: KeyValueStore): Session {
         ? saved.volume
         : 0.6,
   };
+}
+
+function bars({ spectrum, reference }: Tone, count: number): Float64Array {
+  const out = new Float64Array(count);
+  const full = reference > 0 ? reference : 1;
+  for (let i = 0; i < count; i++) {
+    out[i] = Math.min(1, Math.hypot(spectrum.re[i + 1]!, spectrum.im[i + 1]!) / full);
+  }
+  return out;
 }
 
 function readPresets(storage: KeyValueStore): UserPreset[] {
@@ -105,7 +132,7 @@ export function createStudio(storage: KeyValueStore) {
   const [exportChoice, setExportChoice] = createSignal<ExportChoice>(session.exportChoice);
   const [customFormat, setCustomFormat] = createSignal<ExportFormat>(session.customFormat);
   const [randomAmount, setRandomAmount] = createSignal<RandomAmount>('mutate');
-  const [lockSource, setLockSource] = createSignal(false);
+  const [mode, setMode] = createSignal<Mode>(session.mode);
   const [volume, setVolume] = createSignal(session.volume);
   const [notice, setNotice] = createSignal<{ id: number; text: string } | null>(null);
   const [deleted, setDeleted] = createSignal<{
@@ -117,20 +144,45 @@ export function createStudio(storage: KeyValueStore) {
 
   const doc = createMemo(() => timeline().present);
   const recipe = createMemo(() => doc().recipe);
-  const spectrum = createMemo(() => renderSpectrum(recipe()));
-  const loop = createMemo(() => renderLoop(recipe(), 48000, undefined, spectrum()));
-  const scopeFrame = createMemo(() => {
-    const s = spectrum();
-    const harmonics = new Float64Array(48);
-    for (let i = 0; i < harmonics.length; i++) {
-      harmonics[i] = Math.hypot(s.re[i + 1]!, s.im[i + 1]!);
+
+  // Keyed by recipe object, so auditioning and returning never render a sound twice.
+  const tones = new WeakMap<Recipe, Tone>();
+  function toneOf(target: Recipe): Tone {
+    let found = tones.get(target);
+    if (!found) {
+      found = renderTone(target);
+      tones.set(target, found);
     }
-    const max = Math.max(...harmonics);
-    if (max > 0) {
-      for (let i = 0; i < harmonics.length; i++) harmonics[i] = harmonics[i]! / max;
-    }
-    return { wave: peakNormalise(synthesise(s, 512)), harmonics };
+    return found;
+  }
+
+  const variations = createVariations({
+    start: () => ({
+      recipe: doc().recipe,
+      style: doc().style,
+      amount: randomAmount(),
+      locks: doc().locks,
+    }),
+    toneOf,
+    sounding,
+    play,
+    stop,
+    use: (chosen) => edit((d) => ({ ...d, recipe: chosen, presetName: null })),
+    packFormat,
   });
+
+  const heard = createMemo(() => variations.auditioned() ?? recipe());
+  const tone = createMemo(() => toneOf(heard()));
+  const docTone = createMemo(() => toneOf(recipe()));
+  const loop = createMemo(() => renderLoop(heard(), 48000, undefined, tone().spectrum));
+  const scopeFrame = createMemo(() => {
+    const current = tone();
+    return {
+      wave: peakNormalise(synthesise(current.spectrum, 512)),
+      harmonics: bars(current, 48),
+    };
+  });
+  const harmonicLevels = createMemo(() => bars(docTone(), 32));
   const stem = createMemo(() => fileStem(recipe()));
   const canUndo = createMemo(() => history.canUndo(timeline()));
   const canRedo = createMemo(() => history.canRedo(timeline()));
@@ -161,8 +213,51 @@ export function createStudio(storage: KeyValueStore) {
     return stored;
   }
 
+  // Every change to the sound leaves the audition.
+  function update(change: (h: history.History<Doc>) => history.History<Doc>) {
+    variations.audition(null);
+    setTimeline(change);
+  }
+
   function edit(change: (present: Doc) => Doc) {
-    setTimeline((h) => history.commit(h, change(h.present)));
+    update((h) => history.commit(h, change(h.present)));
+  }
+
+  function tweak(current: Recipe, patch: Partial<Recipe>): Recipe {
+    const next = { ...current, ...patch };
+    return makeRecipe({ ...next, layers: [...next.layers], pins: [...next.pins] });
+  }
+
+  function preview(change: (current: Recipe) => Recipe) {
+    update((h) => history.preview(h, { ...h.present, recipe: change(h.present.recipe) }));
+  }
+
+  function change(make: (current: Recipe) => Recipe) {
+    edit((d) => {
+      const next = make(d.recipe);
+      return next === d.recipe ? d : { ...d, recipe: next };
+    });
+  }
+
+  function withLayer(current: Recipe, index: number, patch: Partial<Layer>): Recipe {
+    const layers = current.layers.map((layer, i) =>
+      i === index ? makeLayer({ ...layer, ...patch }) : layer,
+    );
+    return tweak(current, { layers });
+  }
+
+  function withPin(current: Recipe, harmonic: number, value: number | null): Recipe {
+    const pins = current.pins.map((pin, i) => (i === harmonic - 1 ? value : pin));
+    return tweak(current, { pins });
+  }
+
+  function packFormat(): PackFormat {
+    const choice = exportChoice();
+    if (choice === 'custom') return { kind: 'custom', format: customFormat() };
+    return {
+      kind: 'devices',
+      targets: choice === 'both' ? ['digitakt2', 'tonverk'] : [choice],
+    };
   }
 
   function play(midi: number) {
@@ -176,7 +271,7 @@ export function createStudio(storage: KeyValueStore) {
   }
 
   createEffect(
-    () => ({ loop: loop(), midi: recipe().midi }),
+    () => ({ loop: loop(), midi: heard().midi }),
     (next) => player.setLoop(next.loop.samples, next.loop.plan.cycles, next.midi),
   );
 
@@ -189,6 +284,7 @@ export function createStudio(storage: KeyValueStore) {
     () =>
       JSON.stringify({
         doc: doc(),
+        mode: mode(),
         exportChoice: exportChoice(),
         customFormat: customFormat(),
         volume: volume(),
@@ -229,7 +325,11 @@ export function createStudio(storage: KeyValueStore) {
     customFormat,
     stem,
     randomAmount,
-    lockSource,
+    mode,
+    setMode,
+    heard,
+    harmonicLevels,
+    variations,
     volume,
     notice,
     sounding,
@@ -238,23 +338,73 @@ export function createStudio(storage: KeyValueStore) {
     setExportChoice,
     setCustomFormat,
     setRandomAmount,
-    setLockSource,
     setVolume,
     play,
     stop,
 
     setStyle(id: StyleId) {
-      edit((d) => ({ recipe: styleStart(id, d.recipe.midi), style: id, presetName: null }));
+      edit((d) => ({
+        ...d,
+        recipe: styleStart(id, d.recipe.midi),
+        style: id,
+        presetName: null,
+      }));
     },
     setSource(source: SourceKind) {
-      edit((d) => (d.recipe.source === source ? d : { ...d, recipe: { ...d.recipe, source } }));
+      change((r) => (r.source === source ? r : tweak(r, { source })));
     },
     previewMacro(id: MacroId, value: number) {
-      setTimeline((h) => {
-        const { recipe: current } = h.present;
-        const next = { ...current, macros: { ...current.macros, [id]: value } };
-        return history.preview(h, { ...h.present, recipe: next });
+      preview((r) => tweak(r, { macros: { ...r.macros, [id]: value } }));
+    },
+    previewParam(id: ParamId, value: number) {
+      preview((r) => tweak(r, { params: { ...r.params, [id]: value } }));
+    },
+    resetParam(id: ParamId) {
+      const value = PARAM_SPECS[id].default;
+      change((r) =>
+        r.params[id] === value ? r : tweak(r, { params: { ...r.params, [id]: value } }),
+      );
+    },
+    isLocked(id: LockId): boolean {
+      return doc().locks.includes(id);
+    },
+    toggleLock(id: LockId) {
+      edit((d) => ({
+        ...d,
+        locks: parseLocks(
+          d.locks.includes(id) ? d.locks.filter((lock) => lock !== id) : [...d.locks, id],
+        ),
+      }));
+    },
+    clearLocks() {
+      edit((d) => (d.locks.length === 0 ? d : { ...d, locks: [] }));
+    },
+    addLayer() {
+      edit((d) => {
+        const { layers, source: base } = d.recipe;
+        if (layers.length >= MAX_LAYERS) return d;
+        const source = STYLES[d.style].sources.find((kind) => kind !== base) ?? 'sine';
+        const added = makeLayer({ source, level: 0.5 });
+        return { ...d, recipe: tweak(d.recipe, { layers: [...layers, added] }) };
       });
+    },
+    removeLayer(index: number) {
+      change((r) => tweak(r, { layers: r.layers.filter((_, i) => i !== index) }));
+    },
+    setLayer(index: number, patch: Partial<Layer>) {
+      change((r) => withLayer(r, index, patch));
+    },
+    previewLayer(index: number, patch: Partial<Layer>) {
+      preview((r) => withLayer(r, index, patch));
+    },
+    previewPin(harmonic: number, value: number) {
+      preview((r) => withPin(r, harmonic, value));
+    },
+    clearPin(harmonic: number) {
+      change((r) => (r.pins[harmonic - 1] === null ? r : withPin(r, harmonic, null)));
+    },
+    clearPins() {
+      change((r) => (r.pins.every((pin) => pin === null) ? r : tweak(r, { pins: NO_PINS })));
     },
     endGesture() {
       setTimeline((h) => history.endGesture(h));
@@ -262,23 +412,22 @@ export function createStudio(storage: KeyValueStore) {
     setMidi(value: number) {
       const midi = Math.min(MIDI_MAX, Math.max(MIDI_MIN, Math.round(value)));
       const note = sounding();
-      if (note !== null) play(midi + (note - doc().recipe.midi));
-      edit((d) => (d.recipe.midi === midi ? d : { ...d, recipe: { ...d.recipe, midi } }));
+      if (note !== null) play(midi + (note - heard().midi));
+      change((r) => (r.midi === midi ? r : tweak(r, { midi })));
     },
     randomiseNow() {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
       const amount = randomAmount();
-      const locked = lockSource();
       edit((d) => ({
         ...d,
-        recipe: randomise(d.recipe, { amount, style: d.style, seed, lockSource: locked }),
+        recipe: randomise(d.recipe, { amount, style: d.style, seed, locks: new Set(d.locks) }),
       }));
     },
     undo() {
-      setTimeline((h) => history.undo(h));
+      update((h) => history.undo(h));
     },
     redo() {
-      setTimeline((h) => history.redo(h));
+      update((h) => history.redo(h));
     },
     savePreset(name: string, tags: readonly string[]) {
       const trimmed = name.trim().slice(0, 60);
@@ -292,6 +441,7 @@ export function createStudio(storage: KeyValueStore) {
         createdAt,
         style: doc().style,
         recipe: doc().recipe,
+        locks: doc().locks,
       };
       // A failed write keeps its own notice rather than claiming success.
       if (storePresets([preset, ...presets()])) showNotice(`Saved "${trimmed}".`);
@@ -300,12 +450,18 @@ export function createStudio(storage: KeyValueStore) {
     loadUserPreset(id: string) {
       const preset = presets().find((p) => p.id === id);
       if (!preset) return;
-      edit(() => ({ recipe: preset.recipe, style: preset.style, presetName: preset.name }));
+      const { recipe: loaded, style, name, locks } = preset;
+      edit(() => ({ recipe: loaded, style, presetName: name, locks }));
     },
     loadFactoryPreset(index: number) {
       const preset = FACTORY_PRESETS[index];
       if (!preset) return;
-      edit(() => ({ recipe: preset.recipe, style: preset.style, presetName: preset.name }));
+      edit((d) => ({
+        ...d,
+        recipe: preset.recipe,
+        style: preset.style,
+        presetName: preset.name,
+      }));
     },
     toggleFavourite(id: string) {
       storePresets(presets().map((p) => (p.id === id ? { ...p, favourite: !p.favourite } : p)));
@@ -342,6 +498,12 @@ export function createStudio(storage: KeyValueStore) {
         bytes: new TextEncoder().encode(serialisePresets(presets())),
         mime: 'application/json',
       };
+    },
+    exportPresetPack() {
+      const list = presets();
+      if (list.length === 0) return;
+      const items = list.map((p) => ({ recipe: p.recipe, name: p.name }));
+      download(exportPack(items, packFormat(), 'presets', serialisePresets(list)));
     },
     exportNow() {
       const choice = exportChoice();

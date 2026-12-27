@@ -1,0 +1,60 @@
+import { strFromU8, unzipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+import { fileStem } from '../src/export/naming.ts';
+import type { PackFormat } from '../src/export/pack.ts';
+import { exportPack } from '../src/export/pack.ts';
+import { DEFAULT_CUSTOM } from '../src/export/targets.ts';
+import { makeRecipe } from '../src/model/recipe.ts';
+import type { UserPreset } from '../src/state/presets.ts';
+import { parsePresets, serialisePresets } from '../src/state/presets.ts';
+
+const recipes = [36, 43, 48].map((midi) => makeRecipe({ midi }));
+const items = recipes.map((recipe) => ({ recipe }));
+const stems = recipes.map(fileStem);
+const devices: PackFormat = { kind: 'devices', targets: ['digitakt2', 'tonverk'] };
+
+const presets: UserPreset[] = recipes.map((recipe, i) => ({
+  id: `${i}`,
+  name: `Sound ${i}`,
+  tags: [],
+  favourite: false,
+  createdAt: 0,
+  style: 'acid',
+  recipe,
+  locks: [],
+}));
+
+describe('exportPack', () => {
+  it('packs every recipe for both devices', () => {
+    const file = exportPack(items, devices, 'Test', serialisePresets(presets));
+    expect(file.name).toBe('vagverk-pack_test_3.zip');
+    const files = unzipSync(file.bytes);
+    const wavs = ['Digitakt II', 'Tonverk'].flatMap((folder) =>
+      stems.map((stem) => `${folder}/${stem}.wav`),
+    );
+    expect(Object.keys(files).sort()).toEqual(
+      [...wavs, 'vagverk-presets.json', 'README.txt'].sort(),
+    );
+    expect(parsePresets(strFromU8(files['vagverk-presets.json']!))).toEqual(presets);
+  });
+
+  it('numbers a repeated stem', () => {
+    const file = exportPack([items[0]!, items[0]!], devices, 'x', '');
+    const names = Object.keys(unzipSync(file.bytes));
+    expect(names).toContain(`Tonverk/${stems[0]}.wav`);
+    expect(names).toContain(`Tonverk/${stems[0]}-2.wav`);
+  });
+
+  it('puts custom WAVs at the top level', () => {
+    const file = exportPack(items, { kind: 'custom', format: DEFAULT_CUSTOM }, '', '');
+    expect(file.name).toBe('vagverk-pack_sounds_3.zip');
+    expect(Object.keys(unzipSync(file.bytes)).sort()).toEqual(
+      [...stems.map((stem) => `${stem}.wav`), 'vagverk-presets.json', 'README.txt'].sort(),
+    );
+  });
+
+  it('cleans the label', () => {
+    const file = exportPack(items.slice(0, 1), devices, 'Acid / C♯3', '');
+    expect(file.name).toBe('vagverk-pack_acid-c-3_1.zip');
+  });
+});

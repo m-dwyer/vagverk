@@ -1,0 +1,890 @@
+[
+  {
+    "name": "Silver Box",
+    "recipe": {
+      "version": 1,
+      "seed": 1,
+      "midi": 36,
+      "source": "saw",
+      "params": {
+        "colour": 0,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.2,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 0.62,
+        "reso": 0.7,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_saw-reso_sc_0BEB",
+    "length": 734,
+    "digest": 0.132544941,
+    "probe": [0.013194875, 0.241444175, 0.455743588]
+  },
+  {
+    "name": "Square Acid",
+    "recipe": {
+      "version": 1,
+      "seed": 2,
+      "midi": 36,
+      "source": "pulse",
+      "params": {
+        "colour": 0.08,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.3,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 0.6,
+        "reso": 0.8,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_pulse-reso_sc_0A83",
+    "length": 734,
+    "digest": -0.350047726,
+    "probe": [0.523074956, 0.37894489, 0.39391396]
+  },
+  {
+    "name": "Bite",
+    "recipe": {
+      "version": 1,
+      "seed": 3,
+      "midi": 36,
+      "source": "resonant",
+      "params": {
+        "colour": 0.35,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.45,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0.15,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_resonant-drive_sc_2485",
+    "length": 734,
+    "digest": -0.081734283,
+    "probe": [0.13557226, -0.144065684, 0.405864229]
+  },
+  {
+    "name": "Floor",
+    "recipe": {
+      "version": 1,
+      "seed": 4,
+      "midi": 24,
+      "source": "sine",
+      "params": {
+        "colour": 0,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.12,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0.4,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C2-m24_sine-sub_sc_A89D",
+    "length": 1468,
+    "digest": -0.005405931,
+    "probe": [0.013838092, 0.248760739, 0.455777806]
+  },
+  {
+    "name": "Warm Sub",
+    "recipe": {
+      "version": 1,
+      "seed": 5,
+      "midi": 24,
+      "source": "triangle",
+      "params": {
+        "colour": 0,
+        "ratio": 2,
+        "asym": 0.2,
+        "drive": 0.25,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 0.45,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0.5,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C2-m24_triangle-soft_sc_91C0",
+    "length": 1468,
+    "digest": -0.005383953,
+    "probe": [0.013730883, 0.232513117, 0.420815235]
+  },
+  {
+    "name": "Hollow Sub",
+    "recipe": {
+      "version": 1,
+      "seed": 6,
+      "midi": 24,
+      "source": "pulse",
+      "params": {
+        "colour": 0,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 0.32,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0.6,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C2-m24_pulse-soft_sc_3819",
+    "length": 1468,
+    "digest": -0.016753414,
+    "probe": [0.042604829, 0.330587472, 0.408581577]
+  },
+  {
+    "name": "Dub Organ",
+    "recipe": {
+      "version": 1,
+      "seed": 7,
+      "midi": 48,
+      "source": "organ",
+      "params": {
+        "colour": 0.3,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.15,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C4-m48_organ-drive_sc_B0BA",
+    "length": 367,
+    "digest": -0.140328688,
+    "probe": [0.411264775, 0.02403366, -0.174304247]
+  },
+  {
+    "name": "Twin Saw",
+    "recipe": {
+      "version": 1,
+      "seed": 8,
+      "midi": 48,
+      "source": "saw",
+      "params": {
+        "colour": 0.55,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0.1,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C4-m48_saw-pure_sc_27A4",
+    "length": 367,
+    "digest": 0.233954016,
+    "probe": [0.022179635, 0.453251094, -0.295583888]
+  },
+  {
+    "name": "Brass Edge",
+    "recipe": {
+      "version": 1,
+      "seed": 9,
+      "midi": 48,
+      "source": "sync",
+      "params": {
+        "colour": 0.2,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.15,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 0.8,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C4-m48_sync-soft_sc_E826",
+    "length": 367,
+    "digest": 0.933659743,
+    "probe": [0.056290716, -0.390567326, -0.430023133]
+  },
+  {
+    "name": "Turbine",
+    "recipe": {
+      "version": 1,
+      "seed": 10,
+      "midi": 36,
+      "source": "noise",
+      "params": {
+        "colour": 0.3,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 0.7,
+        "reso": 0,
+        "scatter": 0.6,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_noise-soft_sc_4994",
+    "length": 734,
+    "digest": 0.070343502,
+    "probe": [0.060747262, 0.050545032, 0.350198004]
+  },
+  {
+    "name": "Slow Iron",
+    "recipe": {
+      "version": 1,
+      "seed": 11,
+      "midi": 36,
+      "source": "fm",
+      "params": {
+        "colour": 0.3,
+        "ratio": 3,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0.2,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0.4,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_fm-fold_sc_077B",
+    "length": 734,
+    "digest": -0.108148923,
+    "probe": [0.267834481, 0.291227728, 0.026896085]
+  },
+  {
+    "name": "Hall Hum",
+    "recipe": {
+      "version": 1,
+      "seed": 12,
+      "midi": 36,
+      "source": "organ",
+      "params": {
+        "colour": 0.6,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.2,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0.5,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_organ-drive_sc_C23F",
+    "length": 734,
+    "digest": -0.098505029,
+    "probe": [0.342775315, 0.289574913, 0.262599732]
+  },
+  {
+    "name": "Rail",
+    "recipe": {
+      "version": 1,
+      "seed": 13,
+      "midi": 48,
+      "source": "metal",
+      "params": {
+        "colour": 0.7,
+        "ratio": 3,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C4-m48_metal-pure_sc_136E",
+    "length": 367,
+    "digest": -0.681025414,
+    "probe": [0.414087318, 0.244831044, -0.08879337]
+  },
+  {
+    "name": "Bell Works",
+    "recipe": {
+      "version": 1,
+      "seed": 14,
+      "midi": 48,
+      "source": "fm",
+      "params": {
+        "colour": 0.35,
+        "ratio": 7,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C4-m48_fm-pure_sc_89A6",
+    "length": 367,
+    "digest": -0.248653883,
+    "probe": [0.500286737, 0.054991839, -0.501397702]
+  },
+  {
+    "name": "Foil",
+    "recipe": {
+      "version": 1,
+      "seed": 15,
+      "midi": 48,
+      "source": "metal",
+      "params": {
+        "colour": 0.9,
+        "ratio": 7,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0.2,
+        "rectify": 0,
+        "tilt": 0.1,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C4-m48_metal-fold_sc_710D",
+    "length": 367,
+    "digest": 0.554731649,
+    "probe": [0.456048105, 0.554897491, -0.332873542]
+  },
+  {
+    "name": "Ahh",
+    "recipe": {
+      "version": 1,
+      "seed": 16,
+      "midi": 36,
+      "source": "vowel",
+      "params": {
+        "colour": 0,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_vowel-pure_sc_62BE",
+    "length": 734,
+    "digest": -0.229663717,
+    "probe": [0.821197126, 0.378769177, 0.10320447]
+  },
+  {
+    "name": "Ooh Choir",
+    "recipe": {
+      "version": 1,
+      "seed": 17,
+      "midi": 36,
+      "source": "vowel",
+      "params": {
+        "colour": 0.9,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.15,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_vowel-drive_sc_B621",
+    "length": 734,
+    "digest": -0.199781846,
+    "probe": [0.682928965, -0.508180841, 0.129152874]
+  },
+  {
+    "name": "Throat",
+    "recipe": {
+      "version": 1,
+      "seed": 18,
+      "midi": 36,
+      "source": "vowel",
+      "params": {
+        "colour": 0.5,
+        "ratio": 2,
+        "asym": 0.3,
+        "drive": 0.4,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_vowel-drive_sc_FC9D",
+    "length": 734,
+    "digest": 0.082268776,
+    "probe": [0.321902533, 0.101893602, 0.229901411]
+  },
+  {
+    "name": "Handheld",
+    "recipe": {
+      "version": 1,
+      "seed": 19,
+      "midi": 48,
+      "source": "chip",
+      "params": {
+        "colour": 0,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0.6,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C4-m48_chip-crush_sc_2A5F",
+    "length": 367,
+    "digest": 0.197584497,
+    "probe": [0.038256171, 0.586021287, -0.421895796]
+  },
+  {
+    "name": "Lead 25",
+    "recipe": {
+      "version": 1,
+      "seed": 20,
+      "midi": 48,
+      "source": "pulse",
+      "params": {
+        "colour": 0.53,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0.5,
+        "rate": 0.3
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C4-m48_pulse-crush_sc_C19E",
+    "length": 367,
+    "digest": -0.85022049,
+    "probe": [0.63137708, -0.19833937, -0.206956499]
+  },
+  {
+    "name": "Broken Cart",
+    "recipe": {
+      "version": 1,
+      "seed": 21,
+      "midi": 48,
+      "source": "chip",
+      "params": {
+        "colour": 0.7,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0.8,
+        "rate": 0.5
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C4-m48_chip-crush_sc_8CB1",
+    "length": 367,
+    "digest": 1.546402648,
+    "probe": [0.644065636, -0.010145909, 0.198586992]
+  },
+  {
+    "name": "Press",
+    "recipe": {
+      "version": 1,
+      "seed": 22,
+      "midi": 36,
+      "source": "saw",
+      "params": {
+        "colour": 0,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.7,
+        "fold": 0.35,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_saw-drive_sc_CE1F",
+    "length": 734,
+    "digest": 0.418047071,
+    "probe": [0.380360352, 0.364912345, 0.36922867]
+  },
+  {
+    "name": "Grinder",
+    "recipe": {
+      "version": 1,
+      "seed": 23,
+      "midi": 36,
+      "source": "fm",
+      "params": {
+        "colour": 0.5,
+        "ratio": 5,
+        "asym": 0,
+        "drive": 0.6,
+        "fold": 0,
+        "rectify": 0.4,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_fm-drive_sc_ABE2",
+    "length": 734,
+    "digest": 1.089184046,
+    "probe": [0.390993031, 0.374547471, -0.347198876]
+  },
+  {
+    "name": "Slag",
+    "recipe": {
+      "version": 1,
+      "seed": 24,
+      "midi": 36,
+      "source": "noise",
+      "params": {
+        "colour": 0.6,
+        "ratio": 2,
+        "asym": 0,
+        "drive": 0.8,
+        "fold": 0,
+        "rectify": 0,
+        "tilt": 0,
+        "oddEven": 0,
+        "comb": 0,
+        "combSpacing": 4,
+        "cutoff": 1,
+        "reso": 0,
+        "scatter": 0,
+        "sub": 0,
+        "bits": 0.5,
+        "rate": 0
+      },
+      "macros": {
+        "bright": 0.5,
+        "dirt": 0,
+        "body": 0.5,
+        "twist": 0.5
+      }
+    },
+    "stem": "C3-m36_noise-drive_sc_6368",
+    "length": 734,
+    "digest": 1.927336093,
+    "probe": [0.106680683, 0.434031864, 0.390723696]
+  }
+]

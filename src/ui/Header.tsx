@@ -1,7 +1,13 @@
-import { createMemo, Show, useContext } from 'solid-js';
+import { createMemo, For, Show, useContext } from 'solid-js';
 import { hashRecipe } from '../model/recipe.ts';
 import { FACTORY_PRESETS } from '../model/styles.ts';
+import type { Mode } from '../state/studio.ts';
 import { StudioContext } from '../state/studio.ts';
+
+const MODES: readonly { id: Mode; label: string }[] = [
+  { id: 'instant', label: 'Instant' },
+  { id: 'deep', label: 'Deep' },
+];
 
 export function Header(props: { onPresets: () => void; onSave: () => void }) {
   const studio = useContext(StudioContext);
@@ -16,6 +22,27 @@ export function Header(props: { onPresets: () => void; onSave: () => void }) {
   return (
     <header class="header">
       <h1 class="title">Vågverk</h1>
+      <fieldset class="group mode-switch">
+        <legend class="visually-hidden">Mode</legend>
+        <div class="segmented">
+          <For each={MODES}>
+            {(mode) => (
+              <label class="option" for={`mode-${mode.id}`} title="Switch mode (M)">
+                <input
+                  class="visually-hidden"
+                  type="radio"
+                  id={`mode-${mode.id}`}
+                  name="mode"
+                  value={mode.id}
+                  checked={studio.mode() === mode.id}
+                  onChange={() => studio.setMode(mode.id)}
+                />
+                {mode.label}
+              </label>
+            )}
+          </For>
+        </div>
+      </fieldset>
       <Show when={studio.doc().presetName}>
         {(name) => (
           <p class="preset-name">

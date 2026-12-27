@@ -20,6 +20,7 @@ function preset(id: string, name = `Preset ${id}`): UserPreset {
     createdAt: 1000,
     style: 'acid',
     recipe: makeRecipe({ source: 'pulse', params: { drive: 0.3 } }),
+    locks: [],
   };
 }
 
@@ -27,6 +28,17 @@ describe('presets', () => {
   it('round trips through serialise and parse', () => {
     const presets = [preset('a'), preset('b')];
     expect(parsePresets(serialisePresets(presets))).toEqual(presets);
+  });
+
+  it('round trips locks', () => {
+    const presets: UserPreset[] = [{ ...preset('a'), locks: ['source', 'pins', 'drive'] }];
+    expect(parsePresets(serialisePresets(presets))).toEqual(presets);
+  });
+
+  it('reads a preset without locks as unlocked', () => {
+    const { locks: _, ...old } = preset('a');
+    const json = JSON.stringify({ app: 'vagverk', version: 1, presets: [old] });
+    expect(parsePresets(json)[0]?.locks).toEqual([]);
   });
 
   it('saves and loads through a store', () => {

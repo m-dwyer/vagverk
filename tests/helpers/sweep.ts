@@ -21,7 +21,7 @@ export function sweep(styles: readonly StyleId[]): SweepResult[] {
     const input = styleStart(style, 43);
     for (const amount of AMOUNTS) {
       for (let seed = 1; seed <= 15; seed++) {
-        const output = randomise(input, { amount, style, seed, lockSource: false });
+        const output = randomise(input, { amount, style, seed, locks: new Set() });
         results.push({ style, amount, input, output });
       }
     }

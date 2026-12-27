@@ -1,11 +1,12 @@
 import type { LoopPlan } from '../model/pitch.ts';
 import { midiToHz, planLoop } from '../model/pitch.ts';
-import type { Params, Recipe } from '../model/recipe.ts';
+import type { Layer, Params, Recipe } from '../model/recipe.ts';
 import { resolveParams } from '../model/recipe.ts';
 import type { Spectrum } from './fft.ts';
 import { analyse, synthesise } from './fft.ts';
-import { createRng, mixSeed } from './rng.ts';
+import { mixSeed } from './rng.ts';
 import { peakNormalise, renderSource, WORK } from './sources.ts';
+import { addSub, applyPins, referenceOf, shapeSpectrum, stretchSpectrum } from './spectral.ts';
 
 export const MAX_HARMONICS = 1536;
 export type LevelMode = 'matched' | 'peak';
@@ -32,6 +33,66 @@ function removeMean(x: Float64Array): void {
   for (let i = 0; i < x.length; i++) x[i] = x[i]! - mean;
 }
 
+function combine(layer: Layer, x: number, y: number): number {
+  const a = layer.level;
+  switch (layer.mode) {
+    case 'mix':
+      return x + a * y;
+    case 'ring':
+      return x * (1 - a) + a * x * y;
+    case 'am':
+      return x * (1 + a * y);
+    case 'fade':
+      return x * (1 - a) + a * y;
+  }
+}
+
+function addLayers(x: Float64Array, recipe: Recipe): void {
+  recipe.layers.forEach((layer, i) => {
+    if (!layer.on || layer.level <= 0) return;
+    const y = renderSource(layer.source, {
+      colour: layer.colour,
+      ratio: layer.ratio,
+      hz: midiToHz(recipe.midi) * layer.multiple,
+      seed: mixSeed(recipe.seed, 50 + i),
+    });
+    const offset = Math.round(layer.phase * WORK);
+    for (let n = 0; n < WORK; n++) {
+      x[n] = combine(layer, x[n]!, y[(n * layer.multiple + offset) % WORK]!);
+    }
+    removeMean(x);
+    peakNormalise(x);
+  });
+}
+
+/** Rewrites x by reading the old cycle at a new phase (0..1) for every sample. */
+function remapPhase(x: Float64Array, phase: (p: number) => number): void {
+  const copy = x.slice();
+  for (let n = 0; n < WORK; n++) {
+    const position = phase(n / WORK) * WORK;
+    const index = Math.floor(position);
+    const a = copy[index % WORK]!;
+    const b = copy[(index + 1) % WORK]!;
+    x[n] = a + (b - a) * (position - index);
+  }
+}
+
+function warpPhase(x: Float64Array, q: Params): void {
+  if (q.sync !== 0) {
+    const s = 1 + 7 * q.sync;
+    remapPhase(x, (p) => (p * s) % 1);
+  }
+  if (q.bend !== 0) {
+    const d = 0.5 - 0.45 * q.bend;
+    remapPhase(x, (p) => (p < d ? (0.5 * p) / d : 0.5 + (0.5 * (p - d)) / (1 - d)));
+  }
+}
+
+function clipWave(x: Float64Array, clip: number): void {
+  const t = 1 - 0.95 * clip;
+  for (let i = 0; i < x.length; i++) x[i] = Math.min(t, Math.max(-t, x[i]!)) / t;
+}
+
 function shapeWave(x: Float64Array, q: Params): void {
   if (q.drive !== 0 || q.asym !== 0) {
     const g = 1 + 24 * q.drive ** 2;
@@ -50,6 +111,8 @@ function shapeWave(x: Float64Array, q: Params): void {
     for (let i = 0; i < x.length; i++) x[i] = x[i]! + (Math.sin(amount * x[i]!) - x[i]!) * w;
   }
 
+  if (q.clip !== 0) clipWave(x, q.clip);
+
   if (q.rectify !== 0) {
     for (let i = 0; i < x.length; i++) {
       x[i] = x[i]! + (2 * Math.abs(x[i]!) - 1 - x[i]!) * q.rectify;
@@ -59,47 +122,10 @@ function shapeWave(x: Float64Array, q: Params): void {
   peakNormalise(x);
 }
 
-function shapeSpectrum(s: Spectrum, q: Params, seed: number): void {
-  const rng = createRng(mixSeed(seed, 3));
-  const fc = 2 ** (10 * q.cutoff);
-  for (let k = 1; k <= MAX_HARMONICS; k++) {
-    let gain = k ** (1.2 * q.tilt);
-    if (q.oddEven > 0 && k % 2 === 0) gain *= 1 - q.oddEven;
-    if (q.oddEven < 0 && k % 2 === 1 && k > 1) gain *= 1 + q.oddEven;
-    gain *= 1 - q.comb * (0.5 - 0.5 * Math.cos((2 * Math.PI * (k - 1)) / q.combSpacing));
-    if (q.cutoff < 0.999) {
-      gain *= 1 / Math.sqrt(1 + (k / fc) ** 8);
-      gain *= 1 + 6 * q.reso * Math.exp(-(Math.log2(k / fc) ** 2) / 0.06);
-    }
-    let re = s.re[k]! * gain;
-    let im = s.im[k]! * gain;
-    if (q.scatter > 0 && k >= 2) {
-      const angle = q.scatter * Math.PI * (2 * rng() - 1);
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      [re, im] = [re * cos - im * sin, re * sin + im * cos];
-    }
-    s.re[k] = re;
-    s.im[k] = im;
-  }
-}
-
-function addSub(s: Spectrum, sub: number): void {
-  const re = s.re[1]!;
-  const im = s.im[1]!;
-  const magnitude = Math.hypot(re, im);
-  if (magnitude < 1e-6) {
-    s.re[1] = 0;
-    s.im[1] = -sub;
-  } else {
-    const gain = (magnitude + sub) / magnitude;
-    s.re[1] = re * gain;
-    s.im[1] = im * gain;
-  }
-}
-
-function crush(s: Spectrum, q: Params): Spectrum {
-  const x = peakNormalise(synthesise(s, WORK));
+function crush(s: Spectrum, q: Params): Tone {
+  const wave = synthesise(s, WORK);
+  const peak = peakOf(wave);
+  const x = peakNormalise(wave);
   if (q.rate > 0) {
     const steps = Math.round(2 ** (10 - 7 * q.rate));
     const source = x.slice();
@@ -111,7 +137,8 @@ function crush(s: Spectrum, q: Params): Spectrum {
     const m = 2 ** (12 - 10 * q.bits - 1);
     for (let n = 0; n < WORK; n++) x[n] = Math.round(x[n]! * m) / m;
   }
-  return analyse(x, MAX_HARMONICS);
+  // reference here is only the factor the crush normalisation applied.
+  return { spectrum: analyse(x, MAX_HARMONICS), reference: peak < 1e-9 ? 1 : 1 / peak };
 }
 
 /** Rotates the spectrum so the cycle starts on a rising zero crossing near the fundamental's. */
@@ -152,20 +179,20 @@ function align(s: Spectrum): void {
   }
 }
 
-/** The finished tone, phase-aligned. */
-export function renderSpectrum(recipe: Recipe): Spectrum {
-  const q = resolveParams(recipe);
+function renderWave(recipe: Recipe, q: Params): Float64Array {
   const x = renderSource(recipe.source, {
     colour: q.colour,
     ratio: q.ratio,
     hz: midiToHz(recipe.midi),
     seed: recipe.seed,
   });
+  addLayers(x, recipe);
+  warpPhase(x, q);
   shapeWave(x, q);
+  return x;
+}
 
-  let s = analyse(x, MAX_HARMONICS);
-  shapeSpectrum(s, q, recipe.seed);
-
+function scaleToPeak(s: Spectrum): void {
   const peak = peakOf(synthesise(s, WORK));
   if (peak > 1e-9) {
     for (let k = 1; k <= MAX_HARMONICS; k++) {
@@ -173,11 +200,39 @@ export function renderSpectrum(recipe: Recipe): Spectrum {
       s.im[k] = s.im[k]! / peak;
     }
   }
+}
+
+export interface Tone {
+  spectrum: Spectrum;
+  /** The magnitude shown as a full-height harmonic bar. */
+  reference: number;
+}
+
+/** The finished tone, phase-aligned, with its bar reference. */
+export function renderTone(recipe: Recipe): Tone {
+  const q = resolveParams(recipe);
+  const x = renderWave(recipe, q);
+
+  let s = stretchSpectrum(analyse(x, MAX_HARMONICS), q.stretch);
+  shapeSpectrum(s, q, recipe.seed, midiToHz(recipe.midi));
+  scaleToPeak(s);
   if (q.sub > 0) addSub(s, q.sub);
-  if (q.bits > 0 || q.rate > 0) s = crush(s, q);
+
+  let reference = referenceOf(s);
+  applyPins(s, recipe.pins, reference);
+  if (q.bits > 0 || q.rate > 0) {
+    const crushed = crush(s, q);
+    s = crushed.spectrum;
+    reference *= crushed.reference;
+  }
 
   align(s);
-  return s;
+  return { spectrum: s, reference };
+}
+
+/** The finished tone, phase-aligned. */
+export function renderSpectrum(recipe: Recipe): Spectrum {
+  return renderTone(recipe).spectrum;
 }
 
 export interface RenderedLoop {

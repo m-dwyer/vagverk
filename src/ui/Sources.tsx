@@ -3,21 +3,7 @@ import { renderSource, WORK } from '../dsp/sources.ts';
 import type { SourceKind } from '../model/recipe.ts';
 import { SOURCE_KINDS } from '../model/recipe.ts';
 import { StudioContext } from '../state/studio.ts';
-
-const LABELS: Record<SourceKind, string> = {
-  sine: 'Sine',
-  triangle: 'Triangle',
-  saw: 'Saw',
-  pulse: 'Square / pulse',
-  organ: 'Organ',
-  fm: 'FM',
-  sync: 'Sync',
-  resonant: 'Resonant',
-  vowel: 'Vowel',
-  metal: 'Metal',
-  noise: 'Noise',
-  chip: 'Chip',
-};
+import { SOURCE_LABELS } from './labels.ts';
 
 const ICON_COLOURS: Record<SourceKind, number> = {
   sine: 0,
@@ -73,7 +59,7 @@ export function Sources() {
               <svg class="source-icon" viewBox="0 0 48 24" aria-hidden="true">
                 <path d={ICONS[kind]} />
               </svg>
-              <span>{LABELS[kind]}</span>
+              <span>{SOURCE_LABELS[kind]}</span>
             </label>
           )}
         </For>

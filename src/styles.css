@@ -159,6 +159,26 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
+/* Keeps the waveform in view while the deep controls scroll under it. */
+@media (min-height: 700px) {
+  html:has(.app-deep) {
+    scroll-padding-top: calc(clamp(110px, 17vh, 180px) + 88px);
+  }
+
+  .app-deep .display {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-block: -8px;
+    padding-block: 8px;
+    background: var(--falu);
+  }
+
+  .app-deep .display-canvas {
+    height: clamp(110px, 17vh, 180px);
+  }
+}
+
 .group {
   min-width: 0;
   margin: 0;
@@ -562,6 +582,292 @@ p {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.mode-switch {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lock-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--trim-dim);
+  font-size: 0.875rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.section-title {
+  font-size: 1.125rem;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.variation-actions,
+.layer-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 14px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--display);
+  cursor: pointer;
+}
+
+.tile-on {
+  border-color: var(--trace);
+  color: var(--trace);
+}
+
+.tile-wave {
+  width: 100%;
+  height: 48px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.tile-wave path {
+  vector-effect: non-scaling-stroke;
+}
+
+.tile-code {
+  font-family: "Spline Sans Mono Variable", monospace;
+  font-size: 0.875rem;
+}
+
+.tile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.tile-use {
+  padding-inline: 10px;
+}
+
+.deep {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.deep-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 20px 24px;
+}
+
+.params,
+.param-columns,
+.base-sliders,
+.layer-sliders {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px 24px;
+}
+
+.base-sliders {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+}
+
+.layer-sliders {
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+}
+
+@media (min-width: 480px) {
+  .param-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .deep-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.deep > *,
+.deep-grid > *,
+.params > *,
+.param-columns > *,
+.base-sliders > *,
+.layer-sliders > *,
+.layer-head > *,
+.tiles > * {
+  min-width: 0;
+}
+
+.layers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.layer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.layer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+}
+
+.layer-name {
+  color: var(--trim-dim);
+}
+
+.layer-remove {
+  margin-left: auto;
+}
+
+.param {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: 8px;
+}
+
+.param-lockable {
+  grid-template-columns: minmax(0, 1fr) auto var(--control);
+}
+
+.param-value {
+  color: var(--trim-dim);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.param-range {
+  grid-column: 1 / 3;
+}
+
+/* The button is the hit area; the 32px face inside it is what shows. */
+.lock {
+  display: grid;
+  flex: none;
+  place-items: center;
+  grid-column: 3;
+  grid-row: 2;
+  align-self: center;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.lock-face {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+.lock-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.lock-on {
+  color: var(--trace);
+}
+
+.lock-on .lock-body {
+  fill: var(--trace);
+}
+
+.harmonics-display {
+  padding: 8px;
+  border-radius: 3px;
+  background: var(--display);
+}
+
+.harmonics {
+  display: flex;
+  gap: 2px;
+  height: 160px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.harmonic {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.harmonic-fill {
+  background: var(--bars);
+}
+
+.harmonic-pinned .harmonic-fill {
+  border-top: 3px solid var(--trim);
+  background: var(--trace);
 }
 
 @media (max-width: 639px) {

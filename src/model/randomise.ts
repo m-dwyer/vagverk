@@ -2,8 +2,16 @@ import type { Spectrum } from '../dsp/fft.ts';
 import { synthesise } from '../dsp/fft.ts';
 import { renderSpectrum } from '../dsp/render.ts';
 import { createRng, mixSeed } from '../dsp/rng.ts';
-import type { ParamId, Recipe, SourceKind } from './recipe.ts';
-import { MACRO_DEFAULTS, makeRecipe, PARAM_IDS, PARAM_SPECS } from './recipe.ts';
+import type { Layer, LayerMode, LockId, ParamId, Recipe, SourceKind } from './recipe.ts';
+import {
+  MACRO_DEFAULTS,
+  MAX_LAYERS,
+  makeLayer,
+  makeRecipe,
+  NO_PINS,
+  PARAM_IDS,
+  PARAM_SPECS,
+} from './recipe.ts';
 import type { Style, StyleId } from './styles.ts';
 import { STYLES } from './styles.ts';
 
@@ -13,12 +21,15 @@ export interface RandomOptions {
   amount: RandomAmount;
   style: StyleId;
   seed: number;
-  lockSource: boolean;
+  locks: ReadonlySet<LockId>;
 }
 
 const ATTEMPTS = 12;
 const MIN_DISTANCE: Record<RandomAmount, number> = { nudge: 0.01, mutate: 0.04, wild: 0.08 };
 const ALWAYS_APPLIED: readonly ParamId[] = ['colour', 'ratio', 'cutoff', 'tilt'];
+const LAYER_MULTIPLES: readonly number[] = [1, 1, 2, 2, 3, 4, 5];
+const VARIATION_TRIES = 3;
+const VARIATION_DISTANCE = 0.01;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -28,25 +39,92 @@ function pickSource(style: Style, rng: () => number): SourceKind {
   return style.sources[Math.floor(rng() * style.sources.length)]!;
 }
 
-function wild(recipe: Recipe, style: Style, lockSource: boolean, seed: number, rng: () => number) {
-  const source = lockSource ? recipe.source : pickSource(style, rng);
+function keepLocked(
+  params: Partial<Record<ParamId, number>>,
+  recipe: Recipe,
+  locks: ReadonlySet<LockId>,
+): void {
+  for (const id of PARAM_IDS) if (locks.has(id)) params[id] = recipe.params[id];
+}
+
+function newLayer(style: Style, rng: () => number): Layer {
+  const source = pickSource(style, rng);
+  const roll = rng();
+  const mode: LayerMode = roll < 0.6 ? 'mix' : roll < 0.75 ? 'ring' : roll < 0.9 ? 'am' : 'fade';
+  return makeLayer({
+    source,
+    mode,
+    level: lerp(0.25, 0.7, rng()),
+    colour: rng(),
+    ratio: lerp(1, 9, rng()),
+    multiple: LAYER_MULTIPLES[Math.floor(rng() * LAYER_MULTIPLES.length)]!,
+    phase: rng(),
+  });
+}
+
+function wildLayers(style: Style, rng: () => number): Layer[] {
+  const first = rng();
+  const second = rng();
+  const count = first < 0.45 ? (second < 0.3 ? 2 : 1) : 0;
+  return Array.from({ length: count }, () => newLayer(style, rng));
+}
+
+function mutateLayers(layers: readonly Layer[], style: Style, rng: () => number): Layer[] {
+  const out = layers.map((layer) => {
+    const colour = lerp(layer.colour, rng(), 0.3 + 0.3 * rng());
+    const level = layer.level + (2 * rng() - 1) * 0.15;
+    const multiple =
+      rng() < 0.2 ? LAYER_MULTIPLES[Math.floor(rng() * LAYER_MULTIPLES.length)]! : layer.multiple;
+    return makeLayer({ ...layer, colour, level, multiple });
+  });
+  if (rng() < 0.15 && out.length < MAX_LAYERS) out.push(newLayer(style, rng));
+  return out;
+}
+
+function nudgeLayers(layers: readonly Layer[], rng: () => number): Layer[] {
+  return layers.map((layer) =>
+    makeLayer({
+      ...layer,
+      level: layer.level + (2 * rng() - 1) * 0.06,
+      colour: layer.colour + (2 * rng() - 1) * 0.06,
+    }),
+  );
+}
+
+function wild(
+  recipe: Recipe,
+  style: Style,
+  locks: ReadonlySet<LockId>,
+  seed: number,
+  rng: () => number,
+) {
+  const source = locks.has('source') ? recipe.source : pickSource(style, rng);
   const params: Partial<Record<ParamId, number>> = {};
   for (const id of PARAM_IDS) {
     const range = style.ranges[id];
     if (!range) continue;
     if (ALWAYS_APPLIED.includes(id) || rng() < 0.6) params[id] = lerp(range[0], range[1], rng());
   }
-  return makeRecipe({ seed, midi: recipe.midi, source, params, macros: MACRO_DEFAULTS });
+  keepLocked(params, recipe, locks);
+  return makeRecipe({
+    seed,
+    midi: recipe.midi,
+    source,
+    params,
+    macros: MACRO_DEFAULTS,
+    layers: locks.has('layers') ? recipe.layers : wildLayers(style, rng),
+    pins: locks.has('pins') ? recipe.pins : NO_PINS,
+  });
 }
 
 function mutate(
   recipe: Recipe,
   style: Style,
-  lockSource: boolean,
+  locks: ReadonlySet<LockId>,
   seed: number,
   rng: () => number,
 ) {
-  const source = !lockSource && rng() < 0.25 ? pickSource(style, rng) : recipe.source;
+  const source = !locks.has('source') && rng() < 0.25 ? pickSource(style, rng) : recipe.source;
   const params: Record<ParamId, number> = { ...recipe.params };
   for (const id of PARAM_IDS) {
     const range = style.ranges[id];
@@ -55,10 +133,19 @@ function mutate(
     const target = lerp(range[0], range[1], rng());
     params[id] = lerp(params[id], target, 0.3 + 0.5 * rng());
   }
-  return makeRecipe({ seed, midi: recipe.midi, source, params, macros: recipe.macros });
+  keepLocked(params, recipe, locks);
+  return makeRecipe({
+    seed,
+    midi: recipe.midi,
+    source,
+    params,
+    macros: recipe.macros,
+    layers: locks.has('layers') ? recipe.layers : mutateLayers(recipe.layers, style, rng),
+    pins: recipe.pins,
+  });
 }
 
-function nudge(recipe: Recipe, seed: number, rng: () => number) {
+function nudge(recipe: Recipe, locks: ReadonlySet<LockId>, seed: number, rng: () => number) {
   const params: Record<ParamId, number> = { ...recipe.params };
   for (const id of PARAM_IDS) {
     const spec = PARAM_SPECS[id];
@@ -66,12 +153,15 @@ function nudge(recipe: Recipe, seed: number, rng: () => number) {
     if (id !== 'colour' && params[id] === spec.default) continue;
     params[id] += (2 * rng() - 1) * 0.06 * (spec.max - spec.min);
   }
+  keepLocked(params, recipe, locks);
   return makeRecipe({
     seed,
     midi: recipe.midi,
     source: recipe.source,
     params,
     macros: recipe.macros,
+    layers: locks.has('layers') ? recipe.layers : nudgeLayers(recipe.layers, rng),
+    pins: recipe.pins,
   });
 }
 
@@ -97,7 +187,7 @@ function usableSpectrum(s: Spectrum): boolean {
   return peak / Math.sqrt(sum / wave.length) <= 9;
 }
 
-function magnitudes(s: Spectrum): Float64Array {
+function magnitudes(s: Spectrum): Float64Array<ArrayBuffer> {
   const out = new Float64Array(64);
   let norm = 0;
   for (let k = 1; k <= 64; k++) {
@@ -117,7 +207,7 @@ function distance(a: Float64Array, b: Float64Array): number {
 }
 
 export function randomise(recipe: Recipe, options: RandomOptions): Recipe {
-  const { amount, lockSource } = options;
+  const { amount, locks } = options;
   const style = STYLES[options.style];
   const from = magnitudes(renderSpectrum(recipe));
   let best: Recipe | null = null;
@@ -127,10 +217,10 @@ export function randomise(recipe: Recipe, options: RandomOptions): Recipe {
     const seed = mixSeed(options.seed, attempt + 100);
     const candidate =
       amount === 'wild'
-        ? wild(recipe, style, lockSource, seed, rng)
+        ? wild(recipe, style, locks, seed, rng)
         : amount === 'mutate'
-          ? mutate(recipe, style, lockSource, seed, rng)
-          : nudge(recipe, seed, rng);
+          ? mutate(recipe, style, locks, seed, rng)
+          : nudge(recipe, locks, seed, rng);
     const spectrum = renderSpectrum(candidate);
     if (!usableSpectrum(spectrum)) continue;
     const d = distance(from, magnitudes(spectrum));
@@ -141,6 +231,26 @@ export function randomise(recipe: Recipe, options: RandomOptions): Recipe {
     }
   }
   return best ?? makeRecipe({ ...recipe, seed: mixSeed(options.seed, 100) });
+}
+
+export function* variations(
+  recipe: Recipe,
+  options: RandomOptions,
+  count: number,
+): Generator<Recipe> {
+  const earlier: Float64Array[] = [];
+  for (let i = 0; i < count; i++) {
+    let chosen = recipe;
+    let tone = new Float64Array(0);
+    for (let attempt = 0; attempt < VARIATION_TRIES; attempt++) {
+      const seed = mixSeed(options.seed, 1000 + i * VARIATION_TRIES + attempt);
+      chosen = randomise(recipe, { ...options, seed });
+      tone = magnitudes(renderSpectrum(chosen));
+      if (earlier.every((other) => distance(other, tone) >= VARIATION_DISTANCE)) break;
+    }
+    earlier.push(tone);
+    yield chosen;
+  }
 }
 
 export function isUsable(recipe: Recipe): boolean {

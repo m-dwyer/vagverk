@@ -47,6 +47,8 @@ export async function createScope(
     autoDensity: true,
     resolution: Math.min(window.devicePixelRatio, 2),
   });
+  // Rendered by hand below, so that idle frames cost nothing.
+  app.ticker.remove(app.render, app);
   host.appendChild(app.canvas);
   const observer = new ResizeObserver(() => app.queueResize());
   observer.observe(host);
@@ -165,6 +167,7 @@ export async function createScope(
     strokeWave(trace, shownWave, { width: 10, color: TRACE, alpha: 0.14 });
     strokeWave(trace, shownWave, { width: 3, color: TRACE, alpha: 1 });
     drawPlayhead(sounding);
+    app.render();
   });
 
   return {

@@ -42,9 +42,12 @@ export function Display() {
   );
 
   const readout = () => {
-    const { midi } = studio.doc().recipe;
+    const { midi } = studio.heard();
     const { length, cycles, cents } = studio.loop().plan;
+    const { items, auditionId } = studio.variations;
+    const number = items().findIndex((item) => item.id === auditionId()) + 1;
     return [
+      ...(number > 0 ? [`Variation ${number}`] : []),
       displayNote(midi),
       `MIDI ${midi}`,
       `${midiToHz(midi).toFixed(1)} Hz`,
@@ -58,7 +61,7 @@ export function Display() {
       <div
         class="display-canvas"
         role="img"
-        aria-label={`Waveform: ${studio.doc().recipe.source}, ${displayNote(studio.doc().recipe.midi)}`}
+        aria-label={`Waveform: ${studio.heard().source}, ${displayNote(studio.heard().midi)}`}
         ref={(el) => {
           host = el;
         }}

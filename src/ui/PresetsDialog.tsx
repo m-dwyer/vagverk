@@ -164,6 +164,14 @@ export function PresetsDialog(props: { open: boolean; onClose: () => void }) {
         <button type="button" class="button" onClick={() => download(studio.exportPresets())}>
           Export all
         </button>
+        <button
+          type="button"
+          class="button"
+          disabled={studio.presets().length === 0}
+          onClick={() => studio.exportPresetPack()}
+        >
+          Export WAV pack
+        </button>
       </div>
 
       <Notice />

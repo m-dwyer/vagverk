@@ -1,4 +1,4 @@
-import { For, useContext } from 'solid-js';
+import { For, Show, useContext } from 'solid-js';
 import type { RandomAmount } from '../model/randomise.ts';
 import { StudioContext } from '../state/studio.ts';
 
@@ -10,6 +10,7 @@ const AMOUNTS: readonly { id: RandomAmount; label: string }[] = [
 
 export function Randomise() {
   const studio = useContext(StudioContext);
+  const otherLocks = () => studio.doc().locks.filter((id) => id !== 'source').length;
 
   return (
     <div class="randomise">
@@ -20,6 +21,14 @@ export function Randomise() {
         onClick={() => studio.randomiseNow()}
       >
         Randomise
+      </button>
+      <button
+        type="button"
+        class="button large"
+        title="Make 12 variations (V)"
+        onClick={() => studio.variations.make()}
+      >
+        Make 12 variations
       </button>
       <fieldset class="group">
         <legend class="visually-hidden">Amount</legend>
@@ -47,11 +56,21 @@ export function Randomise() {
           type="checkbox"
           id="lock-source"
           name="lock-source"
-          checked={studio.lockSource()}
-          onChange={(e) => studio.setLockSource(e.currentTarget.checked)}
+          checked={studio.isLocked('source')}
+          onChange={() => studio.toggleLock('source')}
         />
         Keep base wave
       </label>
+      <Show when={studio.mode() === 'instant' && otherLocks() > 0}>
+        <div class="lock-note">
+          <span>
+            {otherLocks()} {otherLocks() === 1 ? 'setting' : 'settings'} locked
+          </span>
+          <button type="button" class="button" onClick={() => studio.clearLocks()}>
+            Clear locks
+          </button>
+        </div>
+      </Show>
     </div>
   );
 }
