@@ -3,10 +3,10 @@ import { shotStem } from '../src/export/shot.ts';
 import { makeRecipe } from '../src/model/recipe.ts';
 import { makeShot } from '../src/model/shot.ts';
 import { NO_STACK } from '../src/model/stack.ts';
-import { NO_TABLE } from '../src/model/table.ts';
+import { makeTable, NO_TABLE } from '../src/model/table.ts';
 import type { SharePayload } from '../src/state/share.ts';
 import { encodeShare } from '../src/state/share.ts';
-import { expect, fileName, readName, test, undo } from './support.ts';
+import { choose, chooseKind, expect, fileName, readName, test, undo } from './support.ts';
 
 const recipe = makeRecipe({ source: 'pulse', midi: 43, params: { drive: 0.4 } });
 const sound: SharePayload = {
@@ -16,6 +16,15 @@ const sound: SharePayload = {
   table: NO_TABLE,
   stack: NO_STACK,
 };
+
+test('a link with a wavetable turns Scan on without playing', async ({ app }) => {
+  await chooseKind(app, 'wavetable');
+  await choose(app, 'scan-off');
+  await app.goto(`/#s=${encodeShare({ ...sound, table: makeTable({ motion: 0.8 }) })}`);
+  await expect(app.locator('main .notice')).toHaveText('Opened "Dark stab 03".');
+  await expect(app.locator('#scan-slow')).toBeChecked();
+  await expect(app.locator('.play')).not.toHaveText('Stop');
+});
 
 test('a link opens on top of the session and undo goes back', async ({ app }) => {
   const before = await readName(app);

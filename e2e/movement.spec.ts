@@ -135,6 +135,91 @@ test('dragging across the display moves the position', async ({ app }) => {
   await app.mouse.up();
 });
 
+test('a held wave scans again after Motion changes, at the last speed', async ({ app }) => {
+  await startMoving(app);
+  await app.locator('.play').click();
+  const position = app.locator('#position');
+
+  await setSlider(app, 'position', 0.5);
+  await expect(readout(app)).toContainText('Held on wave 33 of 64');
+  await expect(app.locator('#scan-off')).toBeChecked();
+  await setSlider(app, 'macro-motion', 0.7);
+  await expect(app.locator('#scan-slow')).toBeChecked();
+  await expect(readout(app)).not.toContainText('Held');
+  await expect.poll(() => position.inputValue()).not.toBe('0.5');
+
+  await choose(app, 'scan-fast');
+  await setSlider(app, 'position', 0.5);
+  await expect(app.locator('#scan-off')).toBeChecked();
+  await setSlider(app, 'macro-motion', 0.6);
+  await expect(app.locator('#scan-fast')).toBeChecked();
+  await expect.poll(() => position.inputValue()).not.toBe('0.5');
+});
+
+test('going back to Start turns on a Scan that choosing End turned off', async ({ app }) => {
+  await startMoving(app);
+  await choose(app, 'scan-fast');
+  await choose(app, 'edit-end');
+  await expect(app.locator('#scan-off')).toBeChecked();
+  await setSlider(app, 'macro-motion', 0.6);
+  await expect(app.locator('#scan-off')).toBeChecked();
+  await choose(app, 'edit-start');
+  await expect(app.locator('#scan-fast')).toBeChecked();
+
+  // A Position set on End is the person's own choice.
+  await choose(app, 'edit-end');
+  await setSlider(app, 'position', 0.3);
+  await choose(app, 'edit-start');
+  await expect(app.locator('#scan-off')).toBeChecked();
+});
+
+test('a reload after Off gives the last speed', async ({ app }) => {
+  await startMoving(app);
+  await choose(app, 'scan-fast');
+  await choose(app, 'scan-off');
+  await expect(readout(app)).toContainText('Held on wave');
+  await waitForSave(app);
+  await reload(app);
+  await expect(app.locator('#scan-fast')).toBeChecked();
+});
+
+test('a click on the picture leaves Scan alone, and a drag turns it off', async ({ app }) => {
+  await startMoving(app);
+  await choose(app, 'view-table');
+  const display = app.locator('.display-canvas');
+  await expect(display).toHaveAttribute('aria-label', /^Wavetable:/);
+  const box = (await display.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await app.mouse.move(x, y);
+  await app.mouse.down();
+  await app.mouse.move(x + 2, y);
+  await app.mouse.up();
+  await expect(app.locator('#scan-slow')).toBeChecked();
+  await expect(app.locator('#position')).toHaveValue('0');
+
+  await app.mouse.move(x, y);
+  await app.mouse.down();
+  await app.mouse.move(x + 40, y, { steps: 4 });
+  await app.mouse.up();
+  await expect(app.locator('#scan-off')).toBeChecked();
+  await expect(readout(app)).toContainText('Held on wave');
+});
+
+test('choosing Wavetable or loading a moving preset turns Scan on', async ({ app }) => {
+  await startMoving(app);
+  await choose(app, 'scan-off');
+  await chooseKind(app, 'single');
+  await chooseKind(app, 'wavetable');
+  await expect(app.locator('#scan-slow')).toBeChecked();
+
+  await choose(app, 'scan-off');
+  await app.getByRole('button', { name: 'Presets', exact: true }).click();
+  await app.getByRole('button', { name: /^Acid Sweep/ }).click();
+  await expect(app.locator('.preset-name')).toHaveText('Acid Sweep');
+  await expect(app.locator('#scan-slow')).toBeChecked();
+});
+
 test('moving factory presets load as tables', async ({ app }) => {
   for (const name of ['Acid Sweep', 'Fog Bank', 'Aah to Ooh', 'Boot Sequence']) {
     await app.getByRole('button', { name: 'Presets', exact: true }).click();

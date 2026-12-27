@@ -5,6 +5,14 @@ export interface Listening {
   played: boolean;
 }
 
+/** A Scan that moves. */
+export type Speed = 'slow' | 'fast';
+
+/** Off is never brought back, so a session that holds it starts at the default speed. */
+export function parseSpeed(value: unknown): Speed {
+  return value === 'fast' ? 'fast' : 'slow';
+}
+
 /** Sessions saved before these settings get the defaults. */
 export function parseListening(saved: { autoPlay?: unknown; played?: unknown }): Listening {
   return { autoPlay: saved.autoPlay !== false, played: saved.played === true };

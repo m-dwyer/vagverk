@@ -1,5 +1,5 @@
 import { decodeCycles } from '../dsp/cycles.ts';
-import type { ParamId, Recipe } from './recipe.ts';
+import type { ParamId, Recipe, SourceKind } from './recipe.ts';
 import { canonicalRecipe, hashRecipe, hashText, makeRecipe, parseRecipe } from './recipe.ts';
 import type { Stack } from './stack.ts';
 import { isStacked } from './stack.ts';
@@ -57,6 +57,12 @@ const MOVES: Record<StyleId, Moves> = {
   },
 };
 
+// These replace the style's moves: a square wave does not change under its distortions, and a
+// narrower one dips.
+const SOURCE_MOVES: Partial<Record<StyleId, Partial<Record<SourceKind, Moves>>>> = {
+  industrial: { pulse: { colour: [0.05, 0.7], cutoff: [0.35, 0.9], reso: [0.1, 0.7] } },
+};
+
 function clampOr(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, value));
@@ -92,7 +98,8 @@ export function autoEnd(recipe: Recipe, style: StyleId): Recipe {
     params.colour = params.colour > 0.5 ? 0 : 1;
     return makeRecipe({ ...recipe, params });
   }
-  for (const [id, [low, high]] of Object.entries(MOVES[style]) as [ParamId, [number, number]][]) {
+  const moves = SOURCE_MOVES[style]?.[recipe.source] ?? MOVES[style];
+  for (const [id, [low, high]] of Object.entries(moves) as [ParamId, [number, number]][]) {
     // Hard-sync sweeps move high harmonics faster than neighbouring waves can stay in phase, so
     // gliding between them dips. So neither the sync param nor a sync source's colour (its sync
     // amount) moves by itself; people can still set such an end themselves.

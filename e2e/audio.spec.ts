@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
+import { midiToHz } from '../src/model/pitch.ts';
+import { FACTORY_PRESETS } from '../src/model/styles.ts';
 import {
+  autoPlayOff,
   choose,
   chooseKind,
   expect,
@@ -65,6 +68,35 @@ test('the two ends of a table sound different', async ({ app }) => {
   const start = await brightness(0);
   const end = await brightness(1);
   expect(Math.abs(end - start)).toBeGreaterThan(1);
+});
+
+test('Hoover as a wavetable changes its tone while scanning', async ({ app }) => {
+  const { recipe } = FACTORY_PRESETS.find((preset) => preset.name === 'Hoover')!;
+  const note = midiToHz(recipe.midi);
+  const harmonics = Array.from({ length: 24 }, (_, i) => note * (i + 1));
+  await autoPlayOff(app);
+  await app.getByRole('button', { name: 'Presets', exact: true }).click();
+  await app.getByRole('button', { name: /^Hoover/ }).click();
+  await chooseKind(app, 'wavetable');
+  await expect(app.locator('#scan-slow')).toBeChecked();
+  await app.locator('.play').click();
+  await expect(readout(app)).toContainText('of 64', { timeout: 30_000 });
+  await app.waitForTimeout(2500);
+
+  /** The harmonics at unit energy, so that only the tone counts. */
+  const tone = async () => {
+    const { levels } = await measure(app, harmonics, { size: 8192 });
+    const amounts = levels.map((db) => 10 ** (db / 20));
+    const norm = Math.hypot(...amounts);
+    return amounts.map((amount) => amount / norm);
+  };
+  const first = await tone();
+  await expect
+    .poll(async () => 1 - (await tone()).reduce((sum, amount, i) => sum + amount * first[i]!, 0), {
+      intervals: [300],
+      timeout: 20_000,
+    })
+    .toBeGreaterThan(0.02);
 });
 
 test('the sound stays bright while scanning', async ({ app }) => {

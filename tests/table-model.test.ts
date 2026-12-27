@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { hashRecipe, makeRecipe, NO_PINS } from '../src/model/recipe.ts';
+import { randomise, toneDistance } from '../src/model/randomise.ts';
+import type { ParamId } from '../src/model/recipe.ts';
+import { hashRecipe, makeRecipe, NO_PINS, SOURCE_KINDS } from '../src/model/recipe.ts';
+import type { StyleId } from '../src/model/styles.ts';
 import { FACTORY_PRESETS, STYLE_IDS } from '../src/model/styles.ts';
 import type { Table } from '../src/model/table.ts';
 import {
@@ -78,6 +81,62 @@ describe('autoEnd', () => {
       const { params } = autoEnd(recipe, style);
       expect(params.sync, style).toBe(recipe.params.sync);
       expect(params.colour, style).toBe(recipe.params.colour);
+    }
+  });
+});
+
+describe('autoEnd for an industrial pulse', () => {
+  const hoover = FACTORY_PRESETS.find((preset) => preset.name === 'Hoover')!;
+
+  it('sounds different from the start', () => {
+    const random = Array.from({ length: 24 }, (_, seed) =>
+      randomise(hoover.recipe, {
+        amount: 'wild',
+        style: 'industrial',
+        seed,
+        locks: new Set(['source']),
+      }),
+    );
+    for (const [i, recipe] of [hoover.recipe, ...random].entries()) {
+      expect(recipe.source).toBe('pulse');
+      const end = autoEnd(recipe, 'industrial');
+      expect(toneDistance(recipe, end), `sound ${i}`).toBeGreaterThan(0.05);
+    }
+  });
+
+  // The moves of each style alone, as they were before any pair had its own.
+  const plain: Record<StyleId, Partial<Record<ParamId, readonly [number, number]>>> = {
+    acid: { cutoff: [0.3, 0.95], reso: [0.4, 0.95], drive: [0.1, 0.6], colour: [0, 0.4] },
+    sub: { drive: [0, 0.55], asym: [-0.3, 0.5], cutoff: [0.25, 0.6], fold: [0, 0.25] },
+    stab: { colour: [0.05, 0.9], comb: [0, 0.7], tilt: [-0.25, 0.35], bend: [-0.3, 0.4] },
+    drone: {
+      formant: [0.1, 0.7],
+      formantFreq: [0.1, 0.85],
+      stretch: [0, 0.35],
+      colour: [0.1, 0.7],
+      fold: [0, 0.35],
+    },
+    metallic: { colour: [0.1, 0.95], stretch: [0, 0.6], fold: [0, 0.4], oddEven: [-0.5, 0.5] },
+    vocal: { colour: [0, 1], formantFreq: [0.15, 0.8], drive: [0, 0.35] },
+    chip: { colour: [0, 0.9], bits: [0.35, 0.85], rate: [0.1, 0.65] },
+    industrial: { fold: [0.1, 0.85], drive: [0.3, 0.95], rectify: [0, 0.6], clip: [0, 0.5] },
+  };
+
+  it('leaves every other style and source as they were', () => {
+    for (const style of STYLE_IDS) {
+      for (const source of SOURCE_KINDS) {
+        if (style === 'industrial' && source === 'pulse') continue;
+        const recipe = makeRecipe({ source, params: hoover.recipe.params });
+        const params = { ...recipe.params };
+        const moves = Object.entries(plain[style]) as [ParamId, readonly [number, number]][];
+        for (const [id, [low, high]] of moves) {
+          if (id === 'colour' && source === 'sync') continue;
+          params[id] = Math.abs(high - params[id]) >= Math.abs(low - params[id]) ? high : low;
+        }
+        expect(autoEnd(recipe, style), `${style} ${source}`).toEqual(
+          makeRecipe({ ...recipe, params }),
+        );
+      }
     }
   });
 });

@@ -51,8 +51,7 @@ import * as history from './history.ts';
 import { createHits, hitName, shotOfKind } from './hits.ts';
 import type { Kind, LastUsed } from './kind.ts';
 import { keepStacked, kindOf, remember, withKind } from './kind.ts';
-import type { Scan } from './movement.ts';
-import { createMovement, parseScan, parseTableOptions } from './movement.ts';
+import { createMovement, parseTableOptions } from './movement.ts';
 import { bakedRecipe, cycleCount, firstCycle, startedOwn } from './own.ts';
 import type { KeyValueStore, UserPreset } from './presets.ts';
 import {
@@ -64,7 +63,8 @@ import {
   savePresets,
   serialisePresets,
 } from './presets.ts';
-import { parseListening } from './settings.ts';
+import type { Speed } from './settings.ts';
+import { parseListening, parseSpeed } from './settings.ts';
 import { decodeShare, shareUrl } from './share.ts';
 import type { Side } from './sides.ts';
 import {
@@ -103,7 +103,7 @@ interface Session {
   exportChoice: ExportChoice;
   customFormat: ExportFormat;
   volume: number;
-  scan: Scan;
+  scan: Speed;
   tableOptions: TableOptions;
   octaveSet: boolean;
   fx: FxSettings;
@@ -224,7 +224,7 @@ function restoreSession(storage: KeyValueStore): Session {
         },
     octaveSet: saved.octaveSet === true,
     fx: parseFx(saved.fx),
-    scan: parseScan(saved.scan),
+    scan: parseSpeed(saved.scan),
     tableOptions: parseTableOptions(saved.tableOptions),
     mode: saved.mode === 'deep' || saved.mode === 'hits' ? saved.mode : 'instant',
     exportChoice: EXPORT_CHOICES.find((c) => c === saved.exportChoice) ?? 'digitakt2',
@@ -313,6 +313,7 @@ export function createStudio(storage: KeyValueStore) {
   function chooseSide(next: Side) {
     currentSide = next;
     setChosenSide(next);
+    if (next === 'start') movement.releaseEnd();
   }
 
   // Keyed by recipe object, so auditioning and returning never render a sound twice.
@@ -426,7 +427,7 @@ export function createStudio(storage: KeyValueStore) {
       return choice === 'both' || !options.stepped;
     },
     alignEach: () => exportChoice() === 'digitakt2',
-    scan: session.scan,
+    speed: session.scan,
     tableOptions: session.tableOptions,
   });
 
@@ -718,7 +719,7 @@ export function createStudio(storage: KeyValueStore) {
         exportChoice: exportChoice(),
         customFormat: customFormat(),
         volume: volume(),
-        scan: movement.scan(),
+        scan: movement.speed(),
         tableOptions: movement.tableOptions(),
         octaveSet: octaveSet(),
         fx: fx(),
@@ -871,7 +872,8 @@ export function createStudio(storage: KeyValueStore) {
     setSide(next: Side) {
       if (next === 'end' && !moving()) return;
       chooseSide(next);
-      movement.setPosition(next === 'start' ? 0 : table().path === 'return' ? 0.5 : 1);
+      if (next === 'start') movement.showStart();
+      else movement.holdEnd(table().path === 'return' ? 0.5 : 1);
     },
     moving,
     kind,
@@ -884,6 +886,7 @@ export function createStudio(storage: KeyValueStore) {
       });
       // After the write, so that an audition of the end sound is adopted as the end sound.
       followMotion(next === 'single' ? 0 : undefined);
+      if (next === 'wavetable') movement.resume();
     },
     startNew() {
       endAutoNote();
@@ -902,6 +905,8 @@ export function createStudio(storage: KeyValueStore) {
       previewDoc((d) => writeTable(d, { motion: value }));
       // After the write, so that an audition of the end sound is adopted as the end sound.
       followMotion(value);
+      // The end sound stays held while it is edited.
+      if (currentSide === 'start') movement.resume();
     },
     previewCurve(value: number) {
       previewDoc((d) => writeTable(d, { curve: value }));
@@ -1124,6 +1129,7 @@ export function createStudio(storage: KeyValueStore) {
         stack: savedStack,
         shot: d.shot,
       }));
+      if (kindOf(saved, savedStack) === 'wavetable') movement.resume();
       startAutoNote();
     },
     /** Opens the sound in the address, if there is one, as one step and without playing it. */
@@ -1158,6 +1164,7 @@ export function createStudio(storage: KeyValueStore) {
           table: link.table,
           stack: link.stack,
         }));
+        if (kindOf(link.table, link.stack) === 'wavetable') movement.resume();
       }
       const fallback = shot ? hitName(shotStem(shot, link.recipe)) : defaultPresetName(link.recipe);
       showNotice(`Opened "${name ?? fallback}".`);
@@ -1203,6 +1210,7 @@ export function createStudio(storage: KeyValueStore) {
         table: preset.table,
         stack: preset.stack,
       }));
+      if (kindOf(preset.table, preset.stack) === 'wavetable') movement.resume();
       startAutoNote();
     },
     toggleFavourite(id: string) {

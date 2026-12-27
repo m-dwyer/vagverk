@@ -12,16 +12,12 @@ import type { StyleId } from '../model/styles.ts';
 import type { Table } from '../model/table.ts';
 import { endSound } from '../model/table.ts';
 import type { ScopeFrame } from '../viz/scope.ts';
+import type { Speed } from './settings.ts';
 
-export type Scan = 'off' | 'slow' | 'fast';
+export type Scan = 'off' | Speed;
 
 const SCAN_RATES: Record<Scan, number> = { off: 0, slow: 0.15, fast: 1 };
-const SCANS: readonly Scan[] = ['off', 'slow', 'fast'];
 const FRAME_POINTS = 512;
-
-export function parseScan(value: unknown): Scan {
-  return SCANS.find((scan) => scan === value) ?? 'slow';
-}
 
 export function parseTableOptions(value: unknown): TableOptions {
   if (typeof value !== 'object' || value === null) return DEFAULT_TABLE_OPTIONS;
@@ -54,7 +50,7 @@ export interface MovementDeps {
   smooth(options: TableOptions): boolean;
   // Whether that device plays each wave from its own start.
   alignEach(): boolean;
-  scan: Scan;
+  speed: Speed;
   tableOptions: TableOptions;
 }
 
@@ -62,10 +58,13 @@ export function createMovement(deps: MovementDeps) {
   const { player } = deps;
   const [data, setData] = createSignal<TableData | null>(null);
   const [position, setPositionValue] = createSignal(0);
-  const [scan, setScanValue] = createSignal<Scan>(deps.scan);
+  const [scan, setScanValue] = createSignal<Scan>(deps.speed);
+  // The last Scan that was not off.
+  const [speed, setSpeed] = createSignal<Speed>(deps.speed);
   const [tableOptions, setTableOptionsValue] = createSignal<TableOptions>(deps.tableOptions);
   // Kept beside the signal, so that late positions from the player are dropped at once.
-  let currentScan = deps.scan;
+  let currentScan: Scan = deps.speed;
+  let currentSpeed = deps.speed;
   let wanted = false;
   let pending = false;
   let ready: (() => void) | null = null;
@@ -132,10 +131,25 @@ export function createMovement(deps: MovementDeps) {
     return current ? { count: current.count, shapes: current.shapes } : null;
   });
 
+  // True while Scan is off only because choosing End turned it off.
+  let heldForEnd = false;
+
   function setScan(next: Scan) {
+    heldForEnd = false;
     currentScan = next;
     setScanValue(next);
+    if (next !== 'off') {
+      currentSpeed = next;
+      setSpeed(next);
+    }
     player.setScan(SCAN_RATES[next]);
+  }
+
+  function setPosition(p: number) {
+    const next = Math.min(1, Math.max(0, p));
+    setScan('off');
+    setPositionValue(next);
+    player.setPosition(next);
   }
 
   return {
@@ -148,14 +162,30 @@ export function createMovement(deps: MovementDeps) {
     frame,
     terrain,
     position,
-    setPosition(p: number) {
-      const next = Math.min(1, Math.max(0, p));
-      setScan('off');
-      setPositionValue(next);
-      player.setPosition(next);
+    setPosition,
+    /** Holds the wave of the end sound. */
+    holdEnd(p: number) {
+      const wasScanning = currentScan !== 'off' || heldForEnd;
+      setPosition(p);
+      heldForEnd = wasScanning;
+    },
+    /** Undoes what holdEnd did to Scan, unless Scan or Position were set since. */
+    releaseEnd() {
+      if (heldForEnd) setScan(currentSpeed);
+    },
+    /** Shows the start sound, leaving Scan on if it is on. */
+    showStart() {
+      const scanning = currentScan !== 'off';
+      setPosition(0);
+      if (scanning) setScan(currentSpeed);
     },
     scan,
     setScan,
+    speed,
+    /** Turns a Scan that is off back on. */
+    resume() {
+      if (currentScan === 'off') setScan(currentSpeed);
+    },
     tableOptions,
     setTableOptions(patch: Partial<TableOptions>) {
       setTableOptionsValue((old) => fitTableOptions({ ...old, ...patch }));

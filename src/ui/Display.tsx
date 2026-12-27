@@ -33,8 +33,13 @@ export function Display() {
   // A loop runs through the table by itself, so the position of a stacked sound is not heard.
   const draggable = () => tableView() && !studio.stacked();
 
+  // Where a press started, until it has moved far enough to be a drag.
+  let pressedAt: number | null = null;
+
   function drag(event: PointerEvent) {
     if (!draggable() || !host.hasPointerCapture(event.pointerId)) return;
+    if (pressedAt !== null && Math.abs(event.clientX - pressedAt) < 4) return;
+    pressedAt = null;
     const box = host.getBoundingClientRect();
     const p = (event.clientX - box.left - 24) / (box.width - 48);
     studio.setPosition(Math.max(0, Math.min(1, p)));
@@ -147,10 +152,11 @@ export function Display() {
     }
     if (studio.moving()) {
       const { waves } = studio.current().table;
+      const wave = studio.scan() === 'off' ? 'Held on wave' : 'Wave';
       return [
         ...variation,
         ...end,
-        `Wave ${Math.round(studio.position() * (waves - 1)) + 1} of ${waves}`,
+        `${wave} ${Math.round(studio.position() * (waves - 1)) + 1} of ${waves}`,
         ...pitch,
       ].join(' · ');
     }
@@ -180,7 +186,9 @@ export function Display() {
           host = el;
         }}
         onPointerDown={(event) => {
-          if (draggable()) host.setPointerCapture(event.pointerId);
+          if (!draggable()) return;
+          pressedAt = event.clientX;
+          host.setPointerCapture(event.pointerId);
         }}
         onPointerMove={drag}
       />
